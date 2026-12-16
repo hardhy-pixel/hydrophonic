@@ -37,6 +37,7 @@ function RouteBoundary({ children }: { children: ReactNode }) {
 
 // HashRouter: works on any static host and when installed as a PWA, no server rewrites needed.
 export default function App() {
+  const helper = useIsHelper()
   return (
     <HashRouter>
       <main>
@@ -62,7 +63,12 @@ export default function App() {
         </Routes>
         </RouteBoundary>
       </main>
+      {/* Bottom tab bar on phones; a left side menu on wide screens (see index.css). */}
       <nav className="tabbar" aria-label="Main">
+        <span className="nav-brand">
+          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="28" height="28" />
+          LeafLog
+        </span>
         <NavLink to="/" end>
           Today
         </NavLink>
@@ -70,6 +76,13 @@ export default function App() {
         <NavLink to="/reservoirs">Tanks</NavLink>
         <NavLink to="/stock">Stock</NavLink>
         <NavLink to="/orders">Orders</NavLink>
+        <span className="nav-extra">
+          <NavLink to="/customers">Customers</NavLink>
+          {!helper && <NavLink to="/report">Report</NavLink>}
+          {!helper && <NavLink to="/expenses">Expenses</NavLink>}
+          <NavLink to="/setup">Setup</NavLink>
+          <NavLink to="/cloud">Cloud &amp; helpers</NavLink>
+        </span>
       </nav>
     </HashRouter>
   )

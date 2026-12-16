@@ -137,6 +137,7 @@ export function Home() {
         </div>
       )}
 
+      <div className="home-grid">
       <Section title="Nutrient solution">
         {statuses.length === 0 && <Empty>No reservoirs yet.</Empty>}
         {statuses.length > 0 && alerts.length === 0 && <p className="ok-text">All reservoirs read today and in range.</p>}
@@ -232,6 +233,7 @@ export function Home() {
           ))}
         </ul>
       </Section>
+      </div>
     </div>
   )
 }
