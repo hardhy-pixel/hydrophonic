@@ -57,6 +57,10 @@ npm run build   # production build into dist/ (includes the offline service work
 npm run lint
 ```
 
+## Online
+
+Every push to `main` builds the app and publishes it to GitHub Pages at https://hardhy-pixel.github.io/hydrophonic/ (`.github/workflows/deploy.yml`; it can also be run by hand from the Actions tab). One-time setup: repo Settings → Pages → Source: **GitHub Actions**, and in Supabase → Authentication → URL Configuration add the Pages address as the Site URL / a Redirect URL.
+
 ## Code map
 
 - `src/db.ts`: database tables and types, UUIDs, sync bookkeeping hooks
