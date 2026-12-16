@@ -1,0 +1,194 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { db, type Task } from '../db'
+import {
+  addDays,
+  expectedHarvest,
+  expectedTransplant,
+  formatDate,
+  formatDateTime,
+  isClosed,
+  READING_DUE_HOUR,
+  relativeDays,
+  reservoirStatuses,
+  todayISO,
+  toISODate,
+} from '../logic'
+import { useNow } from '../hooks'
+import { SHELF_LIFE_DAYS, stockLines } from '../stock'
+import { Badge, Empty, ErrorText, Section } from '../ui'
+
+export function Home() {
+  const now = useNow()
+  const today = toISODate(now)
+  // `today` in deps re-runs the query after midnight, so "read today" resets.
+  const statuses = useLiveQuery(reservoirStatuses, [today])
+  const tasks = useLiveQuery(() => db.tasks.orderBy('due').filter((t) => !t.doneAt).toArray(), [])
+  const batches = useLiveQuery(() => db.batches.toArray(), [])
+  const varieties = useLiveQuery(() => db.varieties.toArray(), [])
+  const stock = useLiveQuery(() => stockLines(today), [today])
+  if (!statuses || !tasks || !batches || !varieties || !stock) return null
+
+  const weekAhead = addDays(today, 7)
+  const late = now.getHours() >= READING_DUE_HOUR
+  const variety = new Map(varieties.map((v) => [v.id!, v]))
+
+  // Reservoir alerts
+  const alerts = statuses.flatMap((s) => {
+    const out: { key: string; tone: 'bad' | 'warn'; text: string; id: number }[] = []
+    if (s.issues.length) out.push({ key: `i${s.res.id}`, tone: 'bad', text: `${s.res.name}: ${s.issues.join(', ')}`, id: s.res.id! })
+    if (!s.readToday)
+      out.push({
+        key: `r${s.res.id}`,
+        tone: late ? 'bad' : 'warn',
+        text: `${s.res.name}: no reading today${late ? ` (due by ${READING_DUE_HOUR}:00)` : ''}`,
+        id: s.res.id!,
+      })
+    if (s.changeDue && s.changeDue <= today)
+      out.push({ key: `c${s.res.id}`, tone: 'warn', text: `${s.res.name}: full change due ${relativeDays(s.changeDue, today)}`, id: s.res.id! })
+    return out
+  })
+
+  // Batch milestones in the next 7 days
+  const coming = batches
+    .filter((b) => !isClosed(b))
+    .flatMap((b) => {
+      const v = variety.get(b.varietyId)
+      if (!v) return []
+      if (b.stage === 'sown') {
+        const d = expectedTransplant(b, v)
+        return d <= weekAhead ? [{ b, v, what: 'Transplant', date: d }] : []
+      }
+      if (b.stage === 'transplanted') {
+        const d = expectedHarvest(b, v)
+        return d <= weekAhead ? [{ b, v, what: 'Harvest', date: d }] : []
+      }
+      return [{ b, v, what: 'Harvesting now', date: today }]
+    })
+    .sort((x, y) => x.date.localeCompare(y.date))
+
+  const setupNeeded = varieties.length === 0 || statuses.length === 0
+
+  return (
+    <div className="page">
+      <h1>Today</h1>
+      <p className="lead">{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+
+      {setupNeeded && (
+        <div className="card callout">
+          <strong>Welcome to LeafLog.</strong> Start in <Link to="/setup">Setup</Link>: add your varieties, reservoirs
+          and growing systems.
+        </div>
+      )}
+
+      <Section title="Nutrient solution">
+        {statuses.length === 0 && <Empty>No reservoirs yet.</Empty>}
+        {statuses.length > 0 && alerts.length === 0 && <p className="ok-text">All reservoirs read today and in range.</p>}
+        <ul className="list">
+          {alerts.map((a) => (
+            <li key={a.key}>
+              <Link className={`row alert-${a.tone}`} to={`/reservoirs/${a.id}`}>
+                <span>{a.text}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section title="Tasks">
+        <TaskForm />
+        {tasks.length === 0 && <Empty>No open tasks.</Empty>}
+        <ul className="list">
+          {tasks.map((t) => (
+            <TaskRow key={t.id} task={t} now={now} />
+          ))}
+        </ul>
+      </Section>
+
+      <Section title="Stock" action={<Link to="/stock">Open</Link>}>
+        {stock.length === 0 ? (
+          <Empty>No lettuce in stock.</Empty>
+        ) : (
+          <ul className="list">
+            {stock.map((l) => (
+              <li key={`${l.varietyId}-${l.grade}`}>
+                <Link className={`row ${l.aged ? 'alert-warn' : ''}`} to="/stock">
+                  <span>
+                    <strong>
+                      {l.onHand} × {variety.get(l.varietyId)?.name ?? '?'} {l.grade}
+                    </strong>
+                    {l.aged > 0 && <small>{l.aged} older than {SHELF_LIFE_DAYS} days</small>}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section title="Coming up this week">
+        {coming.length === 0 && <Empty>Nothing to transplant or harvest in the next 7 days.</Empty>}
+        <ul className="list">
+          {coming.map(({ b, v, what, date }) => (
+            <li key={`${b.id}-${what}`}>
+              <Link className="row" to={`/batches/${b.id}`}>
+                <span>
+                  <strong>
+                    {what}: #{b.id} {v.name}
+                  </strong>{' '}
+                  {date < today && <Badge tone="bad">overdue</Badge>}
+                  <small>
+                    {formatDate(date)} ({relativeDays(date, today)}) · {b.plants} plants
+                  </small>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    </div>
+  )
+}
+
+function TaskRow({ task, now }: { task: Task; now: Date }) {
+  const overdue = Date.parse(task.due) < now.getTime()
+  return (
+    <li className={`row static task ${overdue ? 'alert-bad' : ''}`}>
+      <input
+        type="checkbox"
+        aria-label={`Done: ${task.title}`}
+        onChange={() => db.tasks.update(task.id!, { doneAt: new Date().toISOString() })}
+      />
+      <span>
+        {task.title}
+        <small>
+          {overdue ? 'Overdue · ' : 'Due '}
+          {formatDateTime(task.due)}
+        </small>
+      </span>
+    </li>
+  )
+}
+
+function TaskForm() {
+  const [title, setTitle] = useState('')
+  const [date, setDate] = useState(todayISO())
+  const [error, setError] = useState('')
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    if (!title.trim()) return setError('Write the task.')
+    const [y, m, d] = date.split('-').map(Number)
+    await db.tasks.add({ title: title.trim(), due: new Date(y, m - 1, d, 18).toISOString() })
+    setTitle('')
+    setError('')
+  }
+  return (
+    <form className="inline-form" onSubmit={save}>
+      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="New task" aria-label="New task" />
+      <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Due date" />
+      <button type="submit">Add</button>
+      <ErrorText>{error}</ErrorText>
+    </form>
+  )
+}

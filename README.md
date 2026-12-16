@@ -1,0 +1,47 @@
+# LeafLog
+
+A phone web app (PWA) for running a small hydroponic lettuce farm: batches, reservoirs (pH / EC / water temperature), tasks, and later harvests, orders and payments.
+
+The full product requirements (PRD) live in the Claude doc "Lettuce farm management app — PRD".
+
+## What works now
+
+| PRD | Feature |
+| --- | --- |
+| FR-1 | Setup: varieties (days to transplant / harvest), reservoirs (target pH and EC, change interval), growing systems (plant sites, reservoir) |
+| FR-2 | Batches: sow, transplant into a system (checks free plant sites), start harvesting, finish, mark failed, adjust harvest date, observations |
+| FR-4 | Harvest logging on a batch: grade A / B / rejected (with reason), multiple cuts, "last cut" finishes the batch, yield %, undo while no heads have left stock |
+| FR-5 | Stock: heads on hand per variety and grade, lots by harvest date, flagged after 5 days, remove heads (oldest first) with a reason, discard old lots |
+| FR-3 (part) | Tasks on the Today screen: manual tasks, plus automatic "recheck" tasks from out-of-range readings |
+| FR-10 (part) | Today screen: reservoir alerts, open tasks, transplants and harvests due in the next 7 days |
+| FR-12 | Nutrient log: pH / EC / water °C readings, out-of-range alerts, missing-reading flag after 10:00, reservoir actions, 30-day charts |
+
+Not built yet: customers, orders, payments, expenses (FR-6 to FR-9), monthly report, helper accounts, cloud sync. Shelf life (5 days) and reading time (10:00) are constants in code until a settings screen exists.
+
+## Data
+
+Everything is stored **on the device** (IndexedDB via Dexie), so it works with no signal. There is no cloud backup yet: clearing the browser's site data deletes it. Cloud sync with Supabase is the planned next step.
+
+## Run it
+
+Needs Node.js 20+.
+
+```powershell
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. On a phone on the same Wi-Fi, run `npm run dev -- --host` and open the address it prints.
+
+```powershell
+npm run build   # production build into dist/ (includes the offline service worker)
+npm run lint
+```
+
+## Code map
+
+- `src/db.ts`: database tables and types
+- `src/logic.ts`: dates, expected transplant/harvest, free plant sites, reading checks, `logReading`
+- `src/stock.ts`: `logHarvest`, `undoHarvest`, `removeStock` (oldest first), `stockLines`, shelf life
+- `src/hooks.ts`: `useNow` (minute clock), stage badge colours
+- `src/pages/`: Today (`Home`), Batches, BatchDetail, Reservoirs, ReservoirDetail, Stock, Setup
