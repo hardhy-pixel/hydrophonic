@@ -125,6 +125,65 @@ export interface StockMove {
   note?: string
 }
 
+export type CustomerType = 'restaurant' | 'hotel' | 'household' | 'other'
+export type Fulfilment = 'delivery' | 'pickup'
+
+export interface OrderItem {
+  varietyId: number
+  grade: Grade
+  qty: number // heads
+  price: number // per head
+}
+
+/** Saved once; the app creates the actual order each week (PRD FR-7). */
+export interface StandingOrder {
+  weekday: number // 0 = Sunday … 6 = Saturday
+  items: OrderItem[]
+  fulfilment: Fulfilment
+  startDate: string // YYYY-MM-DD; no orders are created before this
+  active: boolean
+}
+
+export interface Customer {
+  id?: number
+  name: string
+  type: CustomerType
+  phone?: string
+  address?: string
+  notes?: string
+  standing?: StandingOrder
+  archived: boolean
+}
+
+export type OrderStatus = 'confirmed' | 'packed' | 'delivered' | 'cancelled'
+export interface Order {
+  id?: number
+  customerId: number
+  deliveryDate: string // YYYY-MM-DD
+  fulfilment: Fulfilment
+  items: OrderItem[]
+  deliveryFee: number
+  notes?: string
+  status: OrderStatus
+  fromStanding?: boolean
+  createdAt: string // ISO datetime
+  deliveredAt?: string // ISO datetime
+}
+
+export type PayMethod = 'cash' | 'transfer' | 'other'
+/**
+ * Money received from a customer. Not tied to specific orders: payments are
+ * applied to that customer's delivered orders oldest first when shown.
+ */
+export interface Payment {
+  id?: number
+  customerId: number
+  date: string // YYYY-MM-DD
+  amount: number
+  method: PayMethod
+  note?: string
+}
+
 class HydroDB extends Dexie {
   varieties!: EntityTable<Variety, 'id'>
   reservoirs!: EntityTable<Reservoir, 'id'>
@@ -137,6 +196,9 @@ class HydroDB extends Dexie {
   harvests!: EntityTable<Harvest, 'id'>
   stockLots!: EntityTable<StockLot, 'id'>
   stockMoves!: EntityTable<StockMove, 'id'>
+  customers!: EntityTable<Customer, 'id'>
+  orders!: EntityTable<Order, 'id'>
+  payments!: EntityTable<Payment, 'id'>
 
   constructor() {
     super('leaflog')
@@ -155,6 +217,12 @@ class HydroDB extends Dexie {
       harvests: '++id, batchId, date',
       stockLots: '++id, varietyId, harvestId, harvestDate',
       stockMoves: '++id, varietyId, date',
+    })
+    // v3: customers, orders, payments (FR-6, FR-7, FR-8).
+    this.version(3).stores({
+      customers: '++id',
+      orders: '++id, customerId, deliveryDate, status',
+      payments: '++id, customerId, date',
     })
   }
 }

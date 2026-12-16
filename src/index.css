@@ -108,6 +108,37 @@ button.primary {
   }
 }
 
+/* Links styled as buttons (navigation actions) */
+a.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  text-decoration: none;
+}
+
+a.button.primary {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  a.button.primary {
+    color: #0d1a0e;
+  }
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 button.danger {
   background: var(--red);
   border-color: var(--red);
@@ -345,6 +376,76 @@ input[type='checkbox'] {
 .ok-text {
   color: var(--green);
   margin: 0;
+}
+
+/* ---------- Order lines ---------- */
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Each line: variety across the top, then grade / heads / price / remove. */
+.items-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr) 44px;
+  gap: 6px 8px;
+  align-items: end;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.items-row .items-variety {
+  grid-column: 1 / -1;
+}
+
+.items-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.items-row label span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.items-row input,
+.items-row select {
+  width: 100%;
+  min-width: 0;
+}
+
+.items-row button {
+  padding: 0;
+  min-width: 44px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.table th,
+.table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.table tfoot th {
+  border-bottom: none;
 }
 
 /* ---------- Tabs ---------- */

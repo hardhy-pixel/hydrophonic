@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { db, type Task } from '../db'
 import {
@@ -16,6 +16,7 @@ import {
   toISODate,
 } from '../logic'
 import { useNow } from '../hooks'
+import { allAccounts, ensureStandingOrders, isOpen, money, orderHeads } from '../orders'
 import { SHELF_LIFE_DAYS, stockLines } from '../stock'
 import { Badge, Empty, ErrorText, Section } from '../ui'
 
@@ -28,7 +29,20 @@ export function Home() {
   const batches = useLiveQuery(() => db.batches.toArray(), [])
   const varieties = useLiveQuery(() => db.varieties.toArray(), [])
   const stock = useLiveQuery(() => stockLines(today), [today])
-  if (!statuses || !tasks || !batches || !varieties || !stock) return null
+  useEffect(() => {
+    void ensureStandingOrders(today)
+  }, [today])
+  const tomorrow = addDays(today, 1)
+  const soonOrders = useLiveQuery(
+    () => db.orders.where('deliveryDate').belowOrEqual(tomorrow).filter(isOpen).sortBy('deliveryDate'),
+    [tomorrow],
+  )
+  const customers = useLiveQuery(() => db.customers.toArray(), [])
+  const accounts = useLiveQuery(allAccounts, [])
+  if (!statuses || !tasks || !batches || !varieties || !stock || !soonOrders || !customers || !accounts) return null
+
+  const owedTotal = [...accounts.values()].reduce((s, a) => s + Math.max(0, a.owed), 0)
+  const cName = (id: number) => customers.find((c) => c.id === id)?.name ?? '?'
 
   const weekAhead = addDays(today, 7)
   const late = now.getHours() >= READING_DUE_HOUR
@@ -72,7 +86,10 @@ export function Home() {
 
   return (
     <div className="page">
-      <h1>Today</h1>
+      <div className="section-head">
+        <h1>Today</h1>
+        <Link to="/setup">Setup</Link>
+      </div>
       <p className="lead">{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
 
       {setupNeeded && (
@@ -94,6 +111,34 @@ export function Home() {
             </li>
           ))}
         </ul>
+      </Section>
+
+      <Section title="Orders today and tomorrow" action={<Link to="/orders">All orders</Link>}>
+        {soonOrders.length === 0 && <Empty>No open orders for today or tomorrow.</Empty>}
+        <ul className="list">
+          {soonOrders.map((o) => (
+            <li key={o.id}>
+              <Link className={`row ${o.deliveryDate < today ? 'alert-bad' : ''}`} to={`/orders/${o.id}`}>
+                <span>
+                  <strong>
+                    {cName(o.customerId)} · {orderHeads(o)} heads
+                  </strong>
+                  <small>
+                    {o.deliveryDate < today ? 'Overdue' : relativeDays(o.deliveryDate, today)} ·{' '}
+                    {o.fulfilment === 'pickup' ? 'pickup' : 'delivery'} · {o.status}
+                  </small>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        {owedTotal > 0 && (
+          <p>
+            <Link to="/orders">
+              <span className="bad-text">{money(owedTotal)} unpaid</span> across customers →
+            </Link>
+          </p>
+        )}
       </Section>
 
       <Section title="Tasks">

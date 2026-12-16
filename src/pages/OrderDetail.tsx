@@ -1,0 +1,157 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { db } from '../db'
+import { PAY_LABEL, PAY_TONE, STATUS_LABEL } from '../labels'
+import { formatDate, formatDateTime } from '../logic'
+import { account, deliverOrder, isOpen, money, orderTotal, payStatus } from '../orders'
+import { Badge, Empty, ErrorText, Section } from '../ui'
+
+export function OrderDetail() {
+  const id = Number(useParams().id)
+  const order = useLiveQuery(async () => (await db.orders.get(id)) ?? null, [id])
+  const varieties = useLiveQuery(() => db.varieties.toArray(), [])
+  const customer = useLiveQuery(async () => (order ? db.customers.get(order.customerId) : undefined), [order?.customerId])
+  const acct = useLiveQuery(async () => {
+    if (!order) return undefined
+    const [orders, payments] = await Promise.all([
+      db.orders.where('customerId').equals(order.customerId).toArray(),
+      db.payments.where('customerId').equals(order.customerId).toArray(),
+    ])
+    return account(orders, payments)
+  }, [order])
+  const [error, setError] = useState('')
+  const [confirmCancel, setConfirmCancel] = useState(false)
+
+  if (order === null) {
+    return (
+      <div className="page">
+        <Empty>
+          Order not found. <Link to="/orders">Back to orders</Link>
+        </Empty>
+      </div>
+    )
+  }
+  if (!order || !varieties || !customer || !acct) return null
+
+  const vName = (vid: number) => varieties.find((v) => v.id === vid)?.name ?? '?'
+  const ps = order.status === 'delivered' ? payStatus(order, acct) : undefined
+  const paid = acct.paidByOrder.get(order.id!) ?? 0
+
+  async function deliver() {
+    try {
+      await deliverOrder(order!, vName)
+      setError('')
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  return (
+    <div className="page">
+      <p>
+        <Link to="/orders">← Orders</Link>
+      </p>
+      <h1>
+        Order #{order.id} <Badge tone={order.status === 'cancelled' ? 'muted' : 'info'}>{STATUS_LABEL[order.status]}</Badge>
+        {ps && <Badge tone={PAY_TONE[ps]}>{PAY_LABEL[ps]}</Badge>}
+      </h1>
+      <dl className="facts">
+        <dt>Customer</dt>
+        <dd>
+          <Link to={`/customers/${customer.id}`}>{customer.name}</Link>
+        </dd>
+        <dt>{order.fulfilment === 'pickup' ? 'Pickup' : 'Delivery'}</dt>
+        <dd>
+          {formatDate(order.deliveryDate)}
+          {order.fulfilment === 'delivery' && customer.address && ` · ${customer.address}`}
+        </dd>
+        {order.fromStanding && (
+          <>
+            <dt>Source</dt>
+            <dd>Standing weekly order</dd>
+          </>
+        )}
+        {order.deliveredAt && (
+          <>
+            <dt>Delivered</dt>
+            <dd>{formatDateTime(order.deliveredAt)}</dd>
+          </>
+        )}
+      </dl>
+
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Lettuce</th>
+            <th className="num">Heads</th>
+            <th className="num">Price</th>
+            <th className="num">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {order.items.map((i, k) => (
+            <tr key={k}>
+              <td>
+                {vName(i.varietyId)} {i.grade}
+              </td>
+              <td className="num">{i.qty}</td>
+              <td className="num">{money(i.price)}</td>
+              <td className="num">{money(i.qty * i.price)}</td>
+            </tr>
+          ))}
+          {order.deliveryFee > 0 && (
+            <tr>
+              <td colSpan={3}>Delivery fee</td>
+              <td className="num">{money(order.deliveryFee)}</td>
+            </tr>
+          )}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th colSpan={3}>Total</th>
+            <th className="num">{money(orderTotal(order))}</th>
+          </tr>
+          {order.status === 'delivered' && (
+            <tr>
+              <td colSpan={3}>Paid (oldest orders are covered first)</td>
+              <td className="num">{money(paid)}</td>
+            </tr>
+          )}
+        </tfoot>
+      </table>
+      {order.notes && <p className="note">{order.notes}</p>}
+
+      {isOpen(order) && (
+        <Section title="Next step">
+          <div className="buttons">
+            {order.status === 'confirmed' && (
+              <button onClick={() => db.orders.update(order.id!, { status: 'packed' })}>Mark packed</button>
+            )}
+            <button className="primary" onClick={deliver}>
+              Mark delivered (takes heads from stock)
+            </button>
+            <Link className="button" to={`/orders/${order.id}/edit`}>
+              Edit
+            </Link>
+            {!confirmCancel ? (
+              <button className="quiet" onClick={() => setConfirmCancel(true)}>
+                Cancel order
+              </button>
+            ) : (
+              <button className="danger" onClick={() => db.orders.update(order.id!, { status: 'cancelled' })}>
+                Yes, cancel order #{order.id}
+              </button>
+            )}
+          </div>
+          <ErrorText>{error}</ErrorText>
+        </Section>
+      )}
+      {order.status === 'delivered' && ps !== 'paid' && (
+        <p>
+          <Link to={`/customers/${customer.id}`}>Record a payment from {customer.name} →</Link>
+        </p>
+      )}
+    </div>
+  )
+}
