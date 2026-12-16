@@ -11,7 +11,7 @@ export default defineConfig({
     // Installable on Android/iPhone home screens and usable offline.
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
+      includeAssets: ['icon.svg', 'hero.jpg'],
       manifest: {
         name: 'LeafLog — hydroponic lettuce',
         short_name: 'LeafLog',

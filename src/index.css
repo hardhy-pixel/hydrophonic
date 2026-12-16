@@ -350,6 +350,165 @@ input[type='checkbox'] {
   display: contents;
 }
 
+/* ---------- Today: photo hero and at-a-glance strip ---------- */
+
+.home {
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+}
+
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 240px;
+  margin: -16px -16px 0;
+  padding: 12px 16px 52px;
+  background-color: #1f3a22;
+  background-size: cover;
+  background-position: center 40%;
+  color: #fff;
+  isolation: isolate;
+}
+
+/* Darken the photo top and bottom so white text stays readable. */
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgb(8 20 10 / 0.45) 0%, rgb(8 20 10 / 0.05) 35%, rgb(8 20 10 / 0.7) 100%);
+}
+
+.hero-links {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.hero-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  background: rgb(255 255 255 / 0.16);
+  border: 1px solid rgb(255 255 255 / 0.28);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.hero-text .eyebrow {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+.hero-text h1 {
+  font-family: var(--serif);
+  font-size: 2.3rem;
+  font-weight: 600;
+  line-height: 1.1;
+  margin: 4px 0 2px;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.35);
+}
+
+.hero-text p {
+  margin: 0;
+  opacity: 0.92;
+}
+
+/* Four tiles that overlap the bottom of the photo. */
+.glance {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: -28px 0 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgb(20 40 24 / 0.12);
+  overflow: hidden;
+}
+
+.glance > a,
+.glance > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 72px;
+  padding: 10px 4px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  text-decoration: none;
+  text-align: center;
+}
+
+.glance > * + * {
+  border-left: 1px solid var(--border) !important;
+}
+
+.glance strong {
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  line-height: 1.1;
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+
+.glance .warn strong {
+  color: var(--amber);
+}
+
+.glance small {
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1.2;
+}
+
+.home .section-head h2 {
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.home .section-head > a {
+  white-space: nowrap;
+}
+
+.home .row {
+  border-radius: 12px;
+}
+
+@media (min-width: 672px) {
+  .hero {
+    margin: 0 0 0;
+    min-height: 280px;
+    border-radius: 18px;
+    overflow: hidden;
+  }
+
+  .glance {
+    margin: -28px 16px 12px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .glance {
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+  }
+}
+
 /* ---------- Report ---------- */
 
 .month-nav {

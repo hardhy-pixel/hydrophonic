@@ -17,13 +17,14 @@ import {
 } from '../logic'
 import { useNow } from '../hooks'
 import { SyncLine } from '../SyncLine'
-import { useIsHelper } from '../sync'
+import { useIsHelper, useSyncState } from '../sync'
 import { allAccounts, ensureStandingOrders, isOpen, money, orderHeads } from '../orders'
 import { SHELF_LIFE_DAYS, stockLines } from '../stock'
 import { Badge, Empty, ErrorText, Section } from '../ui'
 
 export function Home() {
   const helper = useIsHelper()
+  const farmName = useSyncState().link?.farmName
   const now = useNow()
   const today = toISODate(now)
   // `today` in deps re-runs the query after midnight, so "read today" resets.
@@ -87,17 +88,46 @@ export function Home() {
 
   const setupNeeded = varieties.length === 0 || statuses.length === 0
 
+  const hour = now.getHours()
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const tanksOk = statuses.filter((s) => s.readToday && s.issues.length === 0).length
+  const heads = stock.reduce((sum, l) => sum + l.onHand, 0)
+
   return (
-    <div className="page">
-      <div className="section-head">
-        <h1>Today</h1>
-        <span className="buttons head-links">
+    <div className="page home">
+      <header className="hero" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}hero.jpg)` }}>
+        <nav className="hero-links" aria-label="More">
           {!helper && <Link to="/report">Report</Link>}
           {!helper && <Link to="/expenses">+ Expense</Link>}
           <Link to="/setup">Setup</Link>
-        </span>
+        </nav>
+        <div className="hero-text">
+          <span className="eyebrow">{farmName ?? 'LeafLog'}</span>
+          <h1>{greeting}</h1>
+          <p>{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        </div>
+      </header>
+
+      <div className="glance">
+        <Link to="/reservoirs" className={statuses.length && tanksOk < statuses.length ? 'warn' : ''}>
+          <strong>
+            {tanksOk}/{statuses.length}
+          </strong>
+          <small>tanks OK</small>
+        </Link>
+        <Link to="/orders">
+          <strong>{soonOrders.length}</strong>
+          <small>orders due</small>
+        </Link>
+        <button type="button" onClick={() => document.getElementById('tasks')?.scrollIntoView({ behavior: 'smooth' })}>
+          <strong>{tasks.length}</strong>
+          <small>open tasks</small>
+        </button>
+        <Link to="/stock">
+          <strong>{heads}</strong>
+          <small>heads in stock</small>
+        </Link>
       </div>
-      <p className="lead">{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
       <SyncLine />
 
       {setupNeeded && (
@@ -149,15 +179,17 @@ export function Home() {
         )}
       </Section>
 
-      <Section title="Tasks">
-        <TaskForm />
-        {tasks.length === 0 && <Empty>No open tasks.</Empty>}
-        <ul className="list">
-          {tasks.map((t) => (
-            <TaskRow key={t.id} task={t} now={now} />
-          ))}
-        </ul>
-      </Section>
+      <div id="tasks">
+        <Section title="Tasks">
+          <TaskForm />
+          {tasks.length === 0 && <Empty>No open tasks.</Empty>}
+          <ul className="list">
+            {tasks.map((t) => (
+              <TaskRow key={t.id} task={t} now={now} />
+            ))}
+          </ul>
+        </Section>
+      </div>
 
       <Section title="Stock" action={<Link to="/stock">Open</Link>}>
         {stock.length === 0 ? (
