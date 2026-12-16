@@ -15,11 +15,13 @@ The full product requirements (PRD) live in the Claude doc "Lettuce farm managem
 | FR-6 | Customers: restaurant / hotel / household, phone, address, notes, archive; balance owed or credit |
 | FR-7 | Orders: multi-line orders (variety, grade, heads, price), delivery or pickup, delivery fee; quick household order with a new customer inline; confirmed → packed → delivered, or cancelled; delivering takes heads from stock (all or nothing); standing weekly orders created 7 days ahead; next-7-days orders vs stock and ready batches |
 | FR-8 | Payments: cash / transfer / other, applied to the oldest delivered orders first; paid / part paid / unpaid per order; unpaid list; WhatsApp reminder link |
+| FR-9 | Expenses: amount, category (seeds, nutrients, media, electricity, water, packaging, transport, labour, equipment, other), date, note; month view with totals per category; "Again" to repeat a regular bill |
+| FR-11 | Monthly report: profit, sales (delivered orders), expenses, cash received; heads sold, average price, cost and margin per head; sales by customer type, top customers; expenses by category; harvested, rejected and spoiled heads; last 6 months table; CSV download |
 | FR-3 (part) | Tasks on the Today screen: manual tasks, plus automatic "recheck" tasks from out-of-range readings |
 | FR-10 (part) | Today screen: reservoir alerts, orders due today and tomorrow, unpaid total, open tasks, stock, transplants and harvests due in the next 7 days |
 | FR-12 | Nutrient log: pH / EC / water °C readings, out-of-range alerts, missing-reading flag after 10:00, reservoir actions, 30-day charts |
 
-Not built yet: expenses (FR-9), monthly report, helper accounts, cloud sync. Shelf life (5 days) and reading time (10:00) are constants in code until a settings screen exists.
+Not built yet: helper accounts, cloud sync. Shelf life (5 days) and reading time (10:00) are constants in code until a settings screen exists.
 
 ## Data
 
@@ -47,6 +49,8 @@ npm run lint
 - `src/logic.ts`: dates, expected transplant/harvest, free plant sites, reading checks, `logReading`
 - `src/stock.ts`: `logHarvest`, `undoHarvest`, `removeStock` (oldest first), `stockLines`, shelf life
 - `src/orders.ts`: order totals, `deliverOrder`, `ensureStandingOrders`, payment allocation (`account`), `supplyCheck`, WhatsApp link
+- `src/report.ts`: `monthReports` (all monthly figures), `monthCsv`
+- `src/ErrorBoundary.tsx`: a crash in one screen shows a reload message instead of a blank app
 - `src/ItemsEditor.tsx` + `src/itemDrafts.ts`: the order-line editor shared by orders and standing orders
 - `src/hooks.ts`: `useNow` (minute clock), stage badge colours
 - `src/pages/`: Today (`Home`), Batches, BatchDetail, Reservoirs, ReservoirDetail, Stock, Setup

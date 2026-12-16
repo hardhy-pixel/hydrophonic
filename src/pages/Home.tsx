@@ -88,7 +88,11 @@ export function Home() {
     <div className="page">
       <div className="section-head">
         <h1>Today</h1>
-        <Link to="/setup">Setup</Link>
+        <span className="buttons head-links">
+          <Link to="/report">Report</Link>
+          <Link to="/expenses">+ Expense</Link>
+          <Link to="/setup">Setup</Link>
+        </span>
       </div>
       <p className="lead">{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
 

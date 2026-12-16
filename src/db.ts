@@ -184,6 +184,27 @@ export interface Payment {
   note?: string
 }
 
+export type ExpenseCategory =
+  | 'seeds'
+  | 'nutrients'
+  | 'media'
+  | 'electricity'
+  | 'water'
+  | 'packaging'
+  | 'transport'
+  | 'labour'
+  | 'equipment'
+  | 'other'
+
+/** Money spent on the farm (PRD FR-9). */
+export interface Expense {
+  id?: number
+  date: string // YYYY-MM-DD
+  category: ExpenseCategory
+  amount: number
+  note?: string
+}
+
 class HydroDB extends Dexie {
   varieties!: EntityTable<Variety, 'id'>
   reservoirs!: EntityTable<Reservoir, 'id'>
@@ -199,6 +220,7 @@ class HydroDB extends Dexie {
   customers!: EntityTable<Customer, 'id'>
   orders!: EntityTable<Order, 'id'>
   payments!: EntityTable<Payment, 'id'>
+  expenses!: EntityTable<Expense, 'id'>
 
   constructor() {
     super('leaflog')
@@ -223,6 +245,10 @@ class HydroDB extends Dexie {
       customers: '++id',
       orders: '++id, customerId, deliveryDate, status',
       payments: '++id, customerId, date',
+    })
+    // v4: expenses (FR-9).
+    this.version(4).stores({
+      expenses: '++id, date, category',
     })
   }
 }
