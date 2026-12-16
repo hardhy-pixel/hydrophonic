@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { syncBatchTasks } from '../batchTasks'
 import { db, nextNo, type Batch, type Variety } from '../db'
 import { expectedHarvest, expectedTransplant, formatDate, isClosed, parseNum, relativeDays, stageLabel, todayISO } from '../logic'
 import { STAGE_TONE } from '../hooks'
@@ -106,7 +107,7 @@ function NewBatchForm({ varieties, onDone }: { varieties: Variety[]; onDone: () 
     const n = parseNum(plants)
     if (n === undefined || n <= 0) return setError('Enter the number of plants sown.')
     if (!sowDate) return setError('Enter the sowing date.')
-    await db.batches.add({
+    const id = await db.batches.add({
       no: await nextNo('batches'),
       varietyId,
       sowDate,
@@ -116,6 +117,7 @@ function NewBatchForm({ varieties, onDone }: { varieties: Variety[]; onDone: () 
       stage: 'sown',
       createdAt: new Date().toISOString(),
     })
+    await syncBatchTasks(id!)
     localStorage.setItem(LAST_VARIETY_KEY, String(varietyId))
     onDone()
   }

@@ -303,6 +303,11 @@ input[type='checkbox'] {
   background: var(--amber-soft);
 }
 
+.row.done > span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
 .push-right {
   margin-left: auto;
   flex: none;

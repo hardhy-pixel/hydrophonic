@@ -1,4 +1,5 @@
 import { db, type Batch, type Grade, type Harvest, type StockLot, type StockOutReason } from './db'
+import { syncBatchTasks } from './batchTasks'
 import { daysBetween } from './logic'
 
 /** Heads older than this many days since harvest are flagged (PRD FR-5 default). */
@@ -42,6 +43,7 @@ export async function logHarvest(batch: Batch, input: HarvestInput): Promise<voi
     }
     await db.batches.update(batch.id!, { stage: input.finish ? 'finished' : 'harvesting' })
   })
+  await syncBatchTasks(batch.id!)
 }
 
 /**
@@ -49,7 +51,7 @@ export async function logHarvest(batch: Batch, input: HarvestInput): Promise<voi
  * Returns false if some were already sold or discarded.
  */
 export async function undoHarvest(harvest: Harvest): Promise<boolean> {
-  return db.transaction('rw', db.harvests, db.stockLots, db.batches, async () => {
+  const ok = await db.transaction('rw', db.harvests, db.stockLots, db.batches, async () => {
     const lots = await db.stockLots.where('harvestId').equals(harvest.id!).toArray()
     if (lots.some((l) => l.qtyLeft !== l.qtyIn)) return false
     await db.stockLots.bulkDelete(lots.map((l) => l.id!))
@@ -63,6 +65,8 @@ export async function undoHarvest(harvest: Harvest): Promise<boolean> {
     }
     return true
   })
+  if (ok) await syncBatchTasks(harvest.batchId)
+  return ok
 }
 
 async function openLots(varietyId: string, grade: Grade): Promise<StockLot[]> {

@@ -98,7 +98,7 @@ export interface Task extends SyncFields {
   title: string
   due: string // ISO datetime
   doneAt?: string
-  kind?: 'recheck' // created automatically by an out-of-range reading
+  kind?: 'recheck' | 'batch' // created automatically: out-of-range reading, or a batch's schedule (batchTasks.ts)
   reservoirId?: Id
   batchId?: Id
 }

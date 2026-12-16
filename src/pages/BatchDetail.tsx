@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { batchTaskId, syncBatchTasks } from '../batchTasks'
 import { db, type Batch, type GrowSystem, type ObservationType, type Reservoir } from '../db'
 import {
   expectedHarvest,
@@ -16,7 +17,7 @@ import {
   toISODate,
 } from '../logic'
 import { Badge, Empty, ErrorText, Field, Section } from '../ui'
-import { STAGE_TONE } from '../hooks'
+import { STAGE_TONE, useNow } from '../hooks'
 import { logHarvest, undoHarvest } from '../stock'
 
 const OBS_TYPES: { value: ObservationType; label: string }[] = [
@@ -97,6 +98,8 @@ export function BatchDetail() {
 
       <StageActions batch={batch} systems={systems} allBatches={allBatches} />
 
+      <BatchTasks batchId={id} />
+
       <HarvestList batch={batch} />
 
       <Section title="Observations">
@@ -139,7 +142,14 @@ function StageActions({ batch, systems, allBatches }: { batch: Batch; systems: G
             </button>
           )}
           {batch.stage === 'harvesting' && (
-            <button onClick={() => db.batches.update(id, { stage: 'finished' })}>Finish batch (frees plant sites)</button>
+            <button
+              onClick={async () => {
+                await db.batches.update(id, { stage: 'finished' })
+                await syncBatchTasks(id)
+              }}
+            >
+              Finish batch (frees plant sites)
+            </button>
           )}
           {batch.stage !== 'sown' && <button onClick={() => setMode('adjust')}>Adjust harvest date</button>}
           <button className="quiet" onClick={() => setMode('fail')}>
@@ -196,6 +206,7 @@ function TransplantForm({
       plantSitesUsed: Math.round(n),
       transplantDate: date,
     })
+    await syncBatchTasks(batch.id!)
     onDone()
   }
 
@@ -290,6 +301,39 @@ function HarvestForm({ batch, onDone }: { batch: Batch; onDone: () => void }) {
   )
 }
 
+/** The batch's schedule: tasks created from its variety's growing days. */
+function BatchTasks({ batchId }: { batchId: string }) {
+  const tasks = useLiveQuery(() => db.tasks.where('id').startsWith(batchTaskId(batchId, '')).sortBy('due'), [batchId])
+  const now = useNow().getTime()
+  if (!tasks || tasks.length === 0) return null
+  return (
+    <Section title="Schedule">
+      <ul className="list">
+        {tasks.map((t) => {
+          const overdue = !t.doneAt && Date.parse(t.due) < now
+          return (
+            <li key={t.id} className={`row static task ${overdue ? 'alert-bad' : ''} ${t.doneAt ? 'done' : ''}`}>
+              <input
+                type="checkbox"
+                aria-label={`Done: ${t.title}`}
+                checked={!!t.doneAt}
+                onChange={(e) => db.tasks.update(t.id!, { doneAt: e.target.checked ? new Date().toISOString() : undefined })}
+              />
+              <span>
+                {t.title}
+                <small>
+                  {t.doneAt ? `Done ${formatDateTime(t.doneAt)}` : `${overdue ? 'Overdue · ' : 'Due '}${formatDate(toISODate(new Date(t.due)))}`}
+                </small>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      <p className="note">Made automatically from the variety's growing days. Dates move when you transplant or adjust the harvest.</p>
+    </Section>
+  )
+}
+
 function HarvestList({ batch }: { batch: Batch }) {
   const harvests = useLiveQuery(() => db.harvests.where('batchId').equals(batch.id!).sortBy('date'), [batch.id])
   const [error, setError] = useState('')
@@ -334,6 +378,7 @@ function FailForm({ id, onDone }: { id: string; onDone: () => void }) {
   async function save(e: FormEvent) {
     e.preventDefault()
     await db.batches.update(id, { stage: 'failed', failReason: reason.trim() || 'No reason given' })
+    await syncBatchTasks(id)
     onDone()
   }
   return (
@@ -358,6 +403,7 @@ function AdjustHarvestForm({ batch, onDone }: { batch: Batch; onDone: () => void
   async function save(e: FormEvent) {
     e.preventDefault()
     await db.batches.update(batch.id!, { expectedHarvestOverride: date || undefined })
+    await syncBatchTasks(batch.id!)
     onDone()
   }
   return (

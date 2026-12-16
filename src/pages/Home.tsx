@@ -49,6 +49,10 @@ export function Home() {
   const cName = (id: string) => customers.find((c) => c.id === id)?.name ?? '?'
 
   const weekAhead = addDays(today, 7)
+  // Batch schedules add tasks weeks ahead; Today lists the next 7 days (and anything overdue).
+  const weekEnd = new Date(`${addDays(today, 8)}T00:00:00`).getTime()
+  const weekTasks = tasks.filter((t) => Date.parse(t.due) < weekEnd)
+  const laterTasks = tasks.length - weekTasks.length
   const late = now.getHours() >= READING_DUE_HOUR
   const variety = new Map(varieties.map((v) => [v.id!, v]))
 
@@ -120,8 +124,8 @@ export function Home() {
           <small>orders due</small>
         </Link>
         <button type="button" onClick={() => document.getElementById('tasks')?.scrollIntoView({ behavior: 'smooth' })}>
-          <strong>{tasks.length}</strong>
-          <small>open tasks</small>
+          <strong>{weekTasks.length}</strong>
+          <small>tasks this week</small>
         </button>
         <Link to="/stock">
           <strong>{heads}</strong>
@@ -181,14 +185,19 @@ export function Home() {
       </Section>
 
       <div id="tasks">
-        <Section title="Tasks">
+        <Section title="Tasks this week">
           <TaskForm />
-          {tasks.length === 0 && <Empty>No open tasks.</Empty>}
+          {weekTasks.length === 0 && <Empty>No tasks due this week.</Empty>}
           <ul className="list">
-            {tasks.map((t) => (
+            {weekTasks.map((t) => (
               <TaskRow key={t.id} task={t} now={now} />
             ))}
           </ul>
+          {laterTasks > 0 && (
+            <p className="note">
+              {laterTasks} more later (see each batch's schedule in <Link to="/batches">Batches</Link>)
+            </p>
+          )}
         </Section>
       </div>
 
@@ -254,6 +263,11 @@ function TaskRow({ task, now }: { task: Task; now: Date }) {
           {formatDateTime(task.due)}
         </small>
       </span>
+      {task.batchId && (
+        <Link className="push-right" to={`/batches/${task.batchId}`}>
+          Batch
+        </Link>
+      )}
     </li>
   )
 }
