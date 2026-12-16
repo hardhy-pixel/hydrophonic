@@ -21,7 +21,7 @@ export function Stock() {
   const [removing, setRemoving] = useState(false)
   if (!lines || !varieties || !moves) return null
 
-  const name = (id: number) => varieties.find((v) => v.id === id)?.name ?? '?'
+  const name = (id: string) => varieties.find((v) => v.id === id)?.name ?? '?'
   const total = lines.reduce((s, l) => s + l.onHand, 0)
 
   return (
@@ -93,7 +93,7 @@ export function Stock() {
   )
 }
 
-function RemoveForm({ lines, name, onDone }: { lines: StockLine[]; name: (id: number) => string; onDone: () => void }) {
+function RemoveForm({ lines, name, onDone }: { lines: StockLine[]; name: (id: string) => string; onDone: () => void }) {
   const [key, setKey] = useState(`${lines[0].varietyId}-${lines[0].grade}`)
   const [qty, setQty] = useState('')
   const [reason, setReason] = useState<StockOutReason>('spoiled')

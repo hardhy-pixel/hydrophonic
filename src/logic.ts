@@ -78,7 +78,7 @@ export function stageLabel(b: Batch, v: Variety, today = todayISO()): StageLabel
 }
 
 /** Plant sites still free in a system, ignoring one batch (the one being edited). */
-export function freeSites(system: GrowSystem, batches: Batch[], ignoreBatchId?: number): number {
+export function freeSites(system: GrowSystem, batches: Batch[], ignoreBatchId?: string): number {
   const used = batches
     .filter((b) => b.systemId === system.id && isGrowing(b) && b.id !== ignoreBatchId)
     .reduce((sum, b) => sum + (b.plantSitesUsed ?? 0), 0)
@@ -107,14 +107,14 @@ export function readingIssues(r: Reading, res: Reservoir): string[] {
 /** Hour of day after which a missing daily reading is flagged (PRD FR-12 default 10:00). */
 export const READING_DUE_HOUR = 10
 
-export async function latestReading(reservoirId: number): Promise<Reading | undefined> {
+export async function latestReading(reservoirId: string): Promise<Reading | undefined> {
   return db.readings
     .where('[reservoirId+at]')
     .between([reservoirId, Dexie.minKey], [reservoirId, Dexie.maxKey])
     .last()
 }
 
-export async function lastFullChange(reservoirId: number) {
+export async function lastFullChange(reservoirId: string) {
   const actions = await db.reservoirActions
     .where('[reservoirId+at]')
     .between([reservoirId, Dexie.minKey], [reservoirId, Dexie.maxKey])

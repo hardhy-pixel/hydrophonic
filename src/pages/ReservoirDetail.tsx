@@ -14,7 +14,7 @@ const ACTIONS: { value: ActionType; label: string }[] = [
 ]
 
 export function ReservoirDetail() {
-  const id = Number(useParams().id)
+  const id = useParams().id!
   const reservoir = useLiveQuery(() => db.reservoirs.get(id), [id])
   const readings = useLiveQuery(() => db.readings.where('reservoirId').equals(id).sortBy('at'), [id])
   const actions = useLiveQuery(
@@ -148,7 +148,7 @@ function ReadingForm({ reservoir }: { reservoir: Reservoir }) {
   )
 }
 
-function ActionForm({ reservoirId }: { reservoirId: number }) {
+function ActionForm({ reservoirId }: { reservoirId: string }) {
   const [type, setType] = useState<ActionType>('topup')
   const [product, setProduct] = useState('')
   const [amount, setAmount] = useState('')

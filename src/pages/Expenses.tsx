@@ -21,7 +21,7 @@ export function Expenses() {
     [month],
   )
   const [prefill, setPrefill] = useState<Draft & { key: number }>()
-  const [confirmDelete, setConfirmDelete] = useState<number>()
+  const [confirmDelete, setConfirmDelete] = useState<string>()
   if (!expenses) return null
 
   const total = expenses.reduce((s, e) => s + e.amount, 0)

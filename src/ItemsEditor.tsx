@@ -22,8 +22,8 @@ export function ItemsEditor({
             aria-label="Variety"
             value={d.varietyId}
             onChange={(e) => {
-              const v = varieties.find((x) => x.id === Number(e.target.value))
-              update(i, { varietyId: Number(e.target.value), price: v?.pricePerHead ? String(v.pricePerHead) : d.price })
+              const v = varieties.find((x) => x.id === e.target.value)
+              update(i, { varietyId: e.target.value, price: v?.pricePerHead ? String(v.pricePerHead) : d.price })
             }}
           >
             {varieties.map((v) => (

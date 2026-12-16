@@ -73,7 +73,7 @@ export function CustomerForm({
 }: {
   initial?: Customer
   varieties: Variety[]
-  onDone: (id?: number) => void
+  onDone: (id?: string) => void
 }) {
   const activeVarieties = varieties.filter((v) => !v.archived || initial?.standing?.items.some((i) => i.varietyId === v.id))
   const [name, setName] = useState(initial?.name ?? '')
@@ -121,7 +121,7 @@ export function CustomerForm({
       await db.customers.update(initial.id, data)
       onDone(initial.id)
     } else {
-      onDone((await db.customers.add(data)) as number)
+      onDone(await db.customers.add(data))
     }
   }
 

@@ -3,7 +3,7 @@ import { parseNum } from './logic'
 
 /** An order line while it is being typed: numbers stay as text until saved. */
 export interface ItemDraft {
-  varietyId: number
+  varietyId: string
   grade: Grade
   qty: string
   price: string

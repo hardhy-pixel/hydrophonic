@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { db, type Batch, type Variety } from '../db'
+import { db, nextNo, type Batch, type Variety } from '../db'
 import { expectedHarvest, expectedTransplant, formatDate, isClosed, parseNum, relativeDays, stageLabel, todayISO } from '../logic'
 import { STAGE_TONE } from '../hooks'
 import { Badge, Empty, ErrorText, Field } from '../ui'
@@ -64,7 +64,7 @@ export function Batches() {
               <Link className="row" to={`/batches/${b.id}`}>
                 <span>
                   <strong>
-                    #{b.id} {v.name}
+                    #{b.no} {v.name}
                   </strong>{' '}
                   <Badge tone={STAGE_TONE[label]}>{label}</Badge>
                   <small>
@@ -88,9 +88,9 @@ export function Batches() {
 }
 
 function NewBatchForm({ varieties, onDone }: { varieties: Variety[]; onDone: () => void }) {
-  const remembered = Number(localStorage.getItem(LAST_VARIETY_KEY))
-  const [varietyId, setVarietyId] = useState(
-    varieties.some((v) => v.id === remembered) ? remembered : varieties[0].id!,
+  const remembered = localStorage.getItem(LAST_VARIETY_KEY)
+  const [varietyId, setVarietyId] = useState<string>(
+    varieties.some((v) => v.id === remembered) ? remembered! : varieties[0].id!,
   )
   const [sowDate, setSowDate] = useState(todayISO())
   const [plants, setPlants] = useState('')
@@ -107,6 +107,7 @@ function NewBatchForm({ varieties, onDone }: { varieties: Variety[]; onDone: () 
     if (n === undefined || n <= 0) return setError('Enter the number of plants sown.')
     if (!sowDate) return setError('Enter the sowing date.')
     await db.batches.add({
+      no: await nextNo('batches'),
       varietyId,
       sowDate,
       plants: Math.round(n),
@@ -122,7 +123,7 @@ function NewBatchForm({ varieties, onDone }: { varieties: Variety[]; onDone: () 
   return (
     <form className="card form" onSubmit={save}>
       <Field label="Variety">
-        <select value={varietyId} onChange={(e) => setVarietyId(Number(e.target.value))}>
+        <select value={varietyId} onChange={(e) => setVarietyId(e.target.value)}>
           {varieties.map((x) => (
             <option key={x.id} value={x.id}>
               {x.name}

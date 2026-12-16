@@ -6,10 +6,12 @@ import { formatDate, parseNum, todayISO } from '../logic'
 import { CUSTOMER_TYPES, PAY_LABEL, PAY_TONE, STATUS_LABEL } from '../labels'
 import { account, money, orderTotal, payStatus, reminderText, WEEKDAYS, whatsappLink } from '../orders'
 import { Badge, Empty, ErrorText, Field, Section } from '../ui'
+import { useIsHelper } from '../sync'
 import { CustomerForm } from './Customers'
 
 export function CustomerDetail() {
-  const id = Number(useParams().id)
+  const helper = useIsHelper()
+  const id = useParams().id!
   const customer = useLiveQuery(() => db.customers.get(id), [id])
   const varieties = useLiveQuery(() => db.varieties.toArray(), [])
   const orders = useLiveQuery(() => db.orders.where('customerId').equals(id).toArray(), [id])
@@ -18,7 +20,7 @@ export function CustomerDetail() {
   if (!customer || !varieties || !orders || !payments) return null
 
   const acct = account(orders, payments)
-  const vName = (vid: number) => varieties.find((v) => v.id === vid)?.name ?? '?'
+  const vName = (vid: string) => varieties.find((v) => v.id === vid)?.name ?? '?'
   const sorted = [...orders].sort((a, b) => b.deliveryDate.localeCompare(a.deliveryDate))
 
   return (
@@ -68,6 +70,7 @@ export function CustomerDetail() {
         </>
       )}
 
+      {!helper && (
       <Section title="Account">
         <p>
           {acct.owed > 0 ? (
@@ -102,6 +105,7 @@ export function CustomerDetail() {
             ))}
         </ul>
       </Section>
+      )}
 
       <Section title="Orders">
         {sorted.length === 0 && <Empty>No orders yet.</Empty>}
@@ -113,10 +117,10 @@ export function CustomerDetail() {
                 <Link className="row" to={`/orders/${o.id}`}>
                   <span>
                     <strong>
-                      #{o.id} · {formatDate(o.deliveryDate)} · {money(orderTotal(o))}
+                      #{o.no} · {formatDate(o.deliveryDate)} · {money(orderTotal(o))}
                     </strong>{' '}
                     <Badge tone={o.status === 'cancelled' ? 'muted' : 'info'}>{STATUS_LABEL[o.status]}</Badge>{' '}
-                    {ps && <Badge tone={PAY_TONE[ps]}>{PAY_LABEL[ps]}</Badge>}
+                    {ps && !helper && <Badge tone={PAY_TONE[ps]}>{PAY_LABEL[ps]}</Badge>}
                   </span>
                 </Link>
               </li>
@@ -128,7 +132,7 @@ export function CustomerDetail() {
   )
 }
 
-function PaymentForm({ customerId, suggested }: { customerId: number; suggested?: number }) {
+function PaymentForm({ customerId, suggested }: { customerId: string; suggested?: number }) {
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState<PayMethod>('cash')
   const [date, setDate] = useState(todayISO())

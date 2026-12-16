@@ -25,7 +25,7 @@ export interface MonthReport {
   headsSold: number
   ordersDelivered: number
   salesByType: Partial<Record<CustomerType, number>>
-  topCustomers: { customerId: number; total: number }[]
+  topCustomers: { customerId: string; total: number }[]
   received: number // payments received in the month
   expenses: number
   expensesByCategory: Partial<Record<ExpenseCategory, number>>
@@ -69,7 +69,7 @@ export async function monthReports(months: string[]): Promise<Map<string, MonthR
       rejected: 0,
       spoiled: 0,
     }
-    const byCustomer = new Map<number, number>()
+    const byCustomer = new Map<string, number>()
     for (const o of orders) {
       if (monthOf(o.deliveryDate) !== month) continue
       const total = orderTotal(o)
@@ -122,8 +122,8 @@ export async function monthCsv(month: string): Promise<string> {
     db.customers.toArray(),
     db.varieties.toArray(),
   ])
-  const cName = (id: number) => customers.find((c) => c.id === id)?.name ?? ''
-  const vName = (id: number) => varieties.find((v) => v.id === id)?.name ?? ''
+  const cName = (id: string) => customers.find((c) => c.id === id)?.name ?? ''
+  const vName = (id: string) => varieties.find((v) => v.id === id)?.name ?? ''
   const cell = (v: string | number) => {
     const s = String(v)
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
@@ -131,7 +131,7 @@ export async function monthCsv(month: string): Promise<string> {
   const rows: (string | number)[][] = [['type', 'date', 'who / category', 'detail', 'heads', 'amount']]
   for (const o of orders.filter((o) => monthOf(o.deliveryDate) === month)) {
     const detail = o.items.map((i) => `${i.qty} ${vName(i.varietyId)} ${i.grade} @ ${i.price}`).join('; ')
-    rows.push(['sale', o.deliveryDate, cName(o.customerId), `#${o.id} ${detail}`, orderHeads(o), orderTotal(o)])
+    rows.push(['sale', o.deliveryDate, cName(o.customerId), `#${o.no ?? ''} ${detail}`, orderHeads(o), orderTotal(o)])
   }
   for (const p of payments.filter((p) => monthOf(p.date) === month))
     rows.push(['payment', p.date, cName(p.customerId), `${p.method}${p.note ? ` ${p.note}` : ''}`, '', p.amount])

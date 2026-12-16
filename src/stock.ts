@@ -33,7 +33,7 @@ export async function logHarvest(batch: Batch, input: HarvestInput): Promise<voi
         await db.stockLots.add({
           varietyId: batch.varietyId,
           grade,
-          harvestId: harvestId as number,
+          harvestId: harvestId!,
           harvestDate: input.date,
           qtyIn: qty,
           qtyLeft: qty,
@@ -65,16 +65,16 @@ export async function undoHarvest(harvest: Harvest): Promise<boolean> {
   })
 }
 
-async function openLots(varietyId: number, grade: Grade): Promise<StockLot[]> {
+async function openLots(varietyId: string, grade: Grade): Promise<StockLot[]> {
   const lots = await db.stockLots.where('varietyId').equals(varietyId).toArray()
   return lots
     .filter((l) => l.grade === grade && l.qtyLeft > 0)
-    .sort((a, b) => a.harvestDate.localeCompare(b.harvestDate) || a.id! - b.id!)
+    .sort((a, b) => a.harvestDate.localeCompare(b.harvestDate) || a.id!.localeCompare(b.id!))
 }
 
 /** Takes heads out of stock, oldest harvest first. Throws if there aren't enough. */
 export async function removeStock(
-  varietyId: number,
+  varietyId: string,
   grade: Grade,
   qty: number,
   reason: StockOutReason,
@@ -113,7 +113,7 @@ export async function discardLot(lot: StockLot): Promise<void> {
 }
 
 export interface StockLine {
-  varietyId: number
+  varietyId: string
   grade: Grade
   onHand: number
   aged: number // heads past shelf life
@@ -132,7 +132,7 @@ export async function stockLines(today: string): Promise<StockLine[]> {
     line.lots.push(lot)
     byKey.set(key, line)
   }
-  return [...byKey.values()].sort((a, b) => a.varietyId - b.varietyId || a.grade.localeCompare(b.grade))
+  return [...byKey.values()].sort((a, b) => a.varietyId.localeCompare(b.varietyId) || a.grade.localeCompare(b.grade))
 }
 
 export const isAged = (lot: StockLot, today: string) => daysBetween(lot.harvestDate, today) > SHELF_LIFE_DAYS

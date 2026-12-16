@@ -5,10 +5,12 @@ import { db } from '../db'
 import { PAY_LABEL, PAY_TONE, STATUS_LABEL } from '../labels'
 import { formatDate, formatDateTime } from '../logic'
 import { account, deliverOrder, isOpen, money, orderTotal, payStatus } from '../orders'
+import { useIsHelper } from '../sync'
 import { Badge, Empty, ErrorText, Section } from '../ui'
 
 export function OrderDetail() {
-  const id = Number(useParams().id)
+  const helper = useIsHelper()
+  const id = useParams().id!
   const order = useLiveQuery(async () => (await db.orders.get(id)) ?? null, [id])
   const varieties = useLiveQuery(() => db.varieties.toArray(), [])
   const customer = useLiveQuery(async () => (order ? db.customers.get(order.customerId) : undefined), [order?.customerId])
@@ -34,7 +36,7 @@ export function OrderDetail() {
   }
   if (!order || !varieties || !customer || !acct) return null
 
-  const vName = (vid: number) => varieties.find((v) => v.id === vid)?.name ?? '?'
+  const vName = (vid: string) => varieties.find((v) => v.id === vid)?.name ?? '?'
   const ps = order.status === 'delivered' ? payStatus(order, acct) : undefined
   const paid = acct.paidByOrder.get(order.id!) ?? 0
 
@@ -53,8 +55,8 @@ export function OrderDetail() {
         <Link to="/orders">← Orders</Link>
       </p>
       <h1>
-        Order #{order.id} <Badge tone={order.status === 'cancelled' ? 'muted' : 'info'}>{STATUS_LABEL[order.status]}</Badge>
-        {ps && <Badge tone={PAY_TONE[ps]}>{PAY_LABEL[ps]}</Badge>}
+        Order #{order.no} <Badge tone={order.status === 'cancelled' ? 'muted' : 'info'}>{STATUS_LABEL[order.status]}</Badge>
+        {ps && !helper && <Badge tone={PAY_TONE[ps]}>{PAY_LABEL[ps]}</Badge>}
       </h1>
       <dl className="facts">
         <dt>Customer</dt>
@@ -112,7 +114,7 @@ export function OrderDetail() {
             <th colSpan={3}>Total</th>
             <th className="num">{money(orderTotal(order))}</th>
           </tr>
-          {order.status === 'delivered' && (
+          {order.status === 'delivered' && !helper && (
             <tr>
               <td colSpan={3}>Paid (oldest orders are covered first)</td>
               <td className="num">{money(paid)}</td>
@@ -140,14 +142,14 @@ export function OrderDetail() {
               </button>
             ) : (
               <button className="danger" onClick={() => db.orders.update(order.id!, { status: 'cancelled' })}>
-                Yes, cancel order #{order.id}
+                Yes, cancel order #{order.no}
               </button>
             )}
           </div>
           <ErrorText>{error}</ErrorText>
         </Section>
       )}
-      {order.status === 'delivered' && ps !== 'paid' && (
+      {order.status === 'delivered' && ps !== 'paid' && !helper && (
         <p>
           <Link to={`/customers/${customer.id}`}>Record a payment from {customer.name} →</Link>
         </p>

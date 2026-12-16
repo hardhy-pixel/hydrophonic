@@ -16,11 +16,14 @@ import {
   toISODate,
 } from '../logic'
 import { useNow } from '../hooks'
+import { SyncLine } from '../SyncLine'
+import { useIsHelper } from '../sync'
 import { allAccounts, ensureStandingOrders, isOpen, money, orderHeads } from '../orders'
 import { SHELF_LIFE_DAYS, stockLines } from '../stock'
 import { Badge, Empty, ErrorText, Section } from '../ui'
 
 export function Home() {
+  const helper = useIsHelper()
   const now = useNow()
   const today = toISODate(now)
   // `today` in deps re-runs the query after midnight, so "read today" resets.
@@ -42,7 +45,7 @@ export function Home() {
   if (!statuses || !tasks || !batches || !varieties || !stock || !soonOrders || !customers || !accounts) return null
 
   const owedTotal = [...accounts.values()].reduce((s, a) => s + Math.max(0, a.owed), 0)
-  const cName = (id: number) => customers.find((c) => c.id === id)?.name ?? '?'
+  const cName = (id: string) => customers.find((c) => c.id === id)?.name ?? '?'
 
   const weekAhead = addDays(today, 7)
   const late = now.getHours() >= READING_DUE_HOUR
@@ -50,7 +53,7 @@ export function Home() {
 
   // Reservoir alerts
   const alerts = statuses.flatMap((s) => {
-    const out: { key: string; tone: 'bad' | 'warn'; text: string; id: number }[] = []
+    const out: { key: string; tone: 'bad' | 'warn'; text: string; id: string }[] = []
     if (s.issues.length) out.push({ key: `i${s.res.id}`, tone: 'bad', text: `${s.res.name}: ${s.issues.join(', ')}`, id: s.res.id! })
     if (!s.readToday)
       out.push({
@@ -89,12 +92,13 @@ export function Home() {
       <div className="section-head">
         <h1>Today</h1>
         <span className="buttons head-links">
-          <Link to="/report">Report</Link>
-          <Link to="/expenses">+ Expense</Link>
+          {!helper && <Link to="/report">Report</Link>}
+          {!helper && <Link to="/expenses">+ Expense</Link>}
           <Link to="/setup">Setup</Link>
         </span>
       </div>
       <p className="lead">{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+      <SyncLine />
 
       {setupNeeded && (
         <div className="card callout">
@@ -136,7 +140,7 @@ export function Home() {
             </li>
           ))}
         </ul>
-        {owedTotal > 0 && (
+        {!helper && owedTotal > 0 && (
           <p>
             <Link to="/orders">
               <span className="bad-text">{money(owedTotal)} unpaid</span> across customers →
@@ -184,7 +188,7 @@ export function Home() {
               <Link className="row" to={`/batches/${b.id}`}>
                 <span>
                   <strong>
-                    {what}: #{b.id} {v.name}
+                    {what}: #{b.no} {v.name}
                   </strong>{' '}
                   {date < today && <Badge tone="bad">overdue</Badge>}
                   <small>

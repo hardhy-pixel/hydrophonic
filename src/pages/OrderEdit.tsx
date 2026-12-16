@@ -1,19 +1,19 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { db, type Customer, type Fulfilment, type Order, type Variety } from '../db'
+import { db, nextNo, type Customer, type Fulfilment, type Order, type Variety } from '../db'
 import { ItemsEditor } from '../ItemsEditor'
 import { fromDrafts, newDraft, toDrafts, type ItemDraft } from '../itemDrafts'
 import { addDays, parseNum, todayISO } from '../logic'
 import { isOpen, money, orderTotal } from '../orders'
 import { Empty, ErrorText, Field } from '../ui'
 
-const NEW_CUSTOMER = -1
+const NEW_CUSTOMER = '__new__'
 
 /** /orders/new (optionally ?customer=ID) and /orders/:id/edit */
 export function OrderEdit() {
   const params = useParams()
-  const editId = params.id ? Number(params.id) : undefined
+  const editId = params.id
   const [search] = useSearchParams()
   const order = useLiveQuery(async () => (editId ? ((await db.orders.get(editId)) ?? null) : null), [editId])
   const customers = useLiveQuery(() => db.customers.toArray(), [])
@@ -40,13 +40,13 @@ export function OrderEdit() {
       </div>
     )
   }
-  const preset = Number(search.get('customer')) || undefined
+  const preset = search.get('customer') ?? undefined
   return (
     <div className="page">
       <p>
         <Link to={order ? `/orders/${order.id}` : '/orders'}>← Back</Link>
       </p>
-      <h1>{order ? `Edit order #${order.id}` : 'New order'}</h1>
+      <h1>{order ? `Edit order #${order.no}` : 'New order'}</h1>
       <OrderForm
         initial={order ?? undefined}
         presetCustomerId={preset}
@@ -64,13 +64,13 @@ function OrderForm({
   varieties,
 }: {
   initial?: Order
-  presetCustomerId?: number
+  presetCustomerId?: string
   customers: Customer[]
   varieties: Variety[]
 }) {
   const navigate = useNavigate()
   const sorted = [...customers].sort((a, b) => a.name.localeCompare(b.name))
-  const [customerId, setCustomerId] = useState<number>(
+  const [customerId, setCustomerId] = useState<string>(
     initial?.customerId ?? presetCustomerId ?? sorted[0]?.id ?? NEW_CUSTOMER,
   )
   const [newName, setNewName] = useState('')
@@ -100,19 +100,19 @@ function OrderForm({
         type: 'household',
         phone: newPhone.trim() || undefined,
         archived: false,
-      })) as number
+      }))!
     }
     const data = { customerId: cid, deliveryDate, fulfilment, items, deliveryFee, notes: notes.trim() || undefined }
     let id = initial?.id
     if (id) await db.orders.update(id, data)
-    else id = (await db.orders.add({ ...data, status: 'confirmed', createdAt: new Date().toISOString() })) as number
+    else id = await db.orders.add({ ...data, no: await nextNo('orders'), status: 'confirmed', createdAt: new Date().toISOString() })
     navigate(`/orders/${id}`, { replace: true })
   }
 
   return (
     <form className="card form" onSubmit={save}>
       <Field label="Customer">
-        <select value={customerId} onChange={(e) => setCustomerId(Number(e.target.value))}>
+        <select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
           {sorted.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}

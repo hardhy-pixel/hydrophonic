@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { db, type GrowSystem, type Reservoir, type SystemType, type Variety, type VarietyType } from '../db'
 import { parseNum } from '../logic'
 import { Badge, Empty, ErrorText, Field, Section } from '../ui'
@@ -27,6 +28,11 @@ export function Setup() {
     <div className="page">
       <h1>Setup</h1>
       <p className="lead">Add these once. Batches and readings use them.</p>
+      <p>
+        <Link className="button" to="/cloud">
+          Cloud sync and helpers →
+        </Link>
+      </p>
       <Varieties />
       <Reservoirs />
       <Systems />
@@ -249,7 +255,7 @@ function Systems() {
   const items = useLiveQuery(() => db.systems.toArray(), [])
   const reservoirs = useLiveQuery(() => db.reservoirs.toArray(), [])
   const [editing, setEditing] = useState<Editing<GrowSystem>>(null)
-  const resName = (id: number) => reservoirs?.find((r) => r.id === id)?.name ?? '?'
+  const resName = (id: string) => reservoirs?.find((r) => r.id === id)?.name ?? '?'
   const noReservoirs = reservoirs !== undefined && reservoirs.filter((r) => !r.archived).length === 0
   return (
     <Section
@@ -298,7 +304,7 @@ function SystemForm({
   const [name, setName] = useState(initial?.name ?? '')
   const [type, setType] = useState<SystemType>(initial?.type ?? 'nft')
   const [sites, setSites] = useState(initial ? String(initial.plantSites) : '')
-  const [reservoirId, setReservoirId] = useState(initial?.reservoirId ?? active[0]?.id ?? 0)
+  const [reservoirId, setReservoirId] = useState(initial?.reservoirId ?? active[0]?.id ?? '')
   const [error, setError] = useState('')
 
   async function save(e: FormEvent) {
@@ -331,7 +337,7 @@ function SystemForm({
         <input inputMode="numeric" value={sites} onChange={(e) => setSites(e.target.value)} />
       </Field>
       <Field label="Reservoir">
-        <select value={reservoirId} onChange={(e) => setReservoirId(Number(e.target.value))}>
+        <select value={reservoirId} onChange={(e) => setReservoirId(e.target.value)}>
           {active.map((r) => (
             <option key={r.id} value={r.id}>
               {r.name}

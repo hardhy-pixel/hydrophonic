@@ -1,4 +1,4 @@
-import { db, type Customer, type Grade, type Order, type OrderItem, type Payment } from './db'
+import { db, nextNo, type Customer, type Grade, type Order, type OrderItem, type Payment } from './db'
 import { addDays, expectedHarvest } from './logic'
 import { removeStock } from './stock'
 
@@ -28,7 +28,7 @@ export type PayStatus = 'unpaid' | 'part' | 'paid'
 
 export interface Account {
   owed: number // delivered total minus payments; negative = customer has credit
-  paidByOrder: Map<number, number> // how much of each delivered order is covered
+  paidByOrder: Map<string, number> // how much of each delivered order is covered
 }
 
 /**
@@ -40,8 +40,8 @@ export function account(orders: Order[], payments: Payment[]): Account {
   let pool = round2(payments.reduce((s, p) => s + p.amount, 0))
   const delivered = orders
     .filter((o) => o.status === 'delivered')
-    .sort((a, b) => a.deliveryDate.localeCompare(b.deliveryDate) || a.id! - b.id!)
-  const paidByOrder = new Map<number, number>()
+    .sort((a, b) => a.deliveryDate.localeCompare(b.deliveryDate) || (a.no ?? 0) - (b.no ?? 0))
+  const paidByOrder = new Map<string, number>()
   let deliveredTotal = 0
   for (const o of delivered) {
     const total = orderTotal(o)
@@ -61,10 +61,10 @@ export function payStatus(order: Order, acct: Account): PayStatus {
 }
 
 /** Accounts for every customer, keyed by customer id. */
-export async function allAccounts(): Promise<Map<number, Account>> {
+export async function allAccounts(): Promise<Map<string, Account>> {
   const [orders, payments] = await Promise.all([db.orders.toArray(), db.payments.toArray()])
   const ids = new Set([...orders.map((o) => o.customerId), ...payments.map((p) => p.customerId)])
-  const out = new Map<number, Account>()
+  const out = new Map<string, Account>()
   for (const id of ids) {
     out.set(
       id,
@@ -80,8 +80,8 @@ export async function allAccounts(): Promise<Map<number, Account>> {
 // ---------------- Delivery ----------------
 
 /** Merges lines of the same variety and grade, so stock is checked once per kind. */
-function combine(items: OrderItem[]): { varietyId: number; grade: Grade; qty: number }[] {
-  const map = new Map<string, { varietyId: number; grade: Grade; qty: number }>()
+function combine(items: OrderItem[]): { varietyId: string; grade: Grade; qty: number }[] {
+  const map = new Map<string, { varietyId: string; grade: Grade; qty: number }>()
   for (const i of items) {
     const key = `${i.varietyId}-${i.grade}`
     const cur = map.get(key) ?? { varietyId: i.varietyId, grade: i.grade, qty: 0 }
@@ -95,7 +95,7 @@ function combine(items: OrderItem[]): { varietyId: number; grade: Grade; qty: nu
  * Marks an order delivered and takes its heads out of stock (oldest first).
  * All or nothing: if any line is short, nothing changes and the error says which.
  */
-export async function deliverOrder(order: Order, varietyName: (id: number) => string): Promise<void> {
+export async function deliverOrder(order: Order, varietyName: (id: string) => string): Promise<void> {
   await db.transaction('rw', db.orders, db.stockLots, db.stockMoves, async () => {
     const fresh = await db.orders.get(order.id!)
     if (!fresh || !isOpen(fresh)) throw new Error('This order is no longer open.')
@@ -110,7 +110,7 @@ export async function deliverOrder(order: Order, varietyName: (id: number) => st
     })
     if (short.length) throw new Error(`Not enough stock. ${short.join('; ')}. Log a harvest first.`)
     for (const line of lines) {
-      await removeStock(line.varietyId, line.grade, line.qty, 'sold', `Order #${fresh.id}`)
+      await removeStock(line.varietyId, line.grade, line.qty, 'sold', `Order #${fresh.no ?? ''}`)
     }
     await db.orders.update(fresh.id!, { status: 'delivered', deliveredAt: new Date().toISOString() })
   })
@@ -125,20 +125,30 @@ export const STANDING_DAYS_AHEAD = 7
  * Creates this week's orders from customers' standing orders, once per customer per day.
  * Runs in one read-write transaction, so two screens calling it at once can't double up.
  * An order the owner cancelled stays cancelled: it still counts as created.
+ *
+ * Each standing order has a fixed id (customer + date), so two devices that both create
+ * next Thursday's order end up with the same record after syncing, not two. It is saved
+ * with updatedAt = 1 ("generated"), so any real change made elsewhere, like a cancellation,
+ * wins over this fresh copy.
  */
+export const standingOrderId = (customerId: string, date: string) => `standing-${customerId}-${date}`
+
 export async function ensureStandingOrders(today: string): Promise<number> {
   const until = addDays(today, STANDING_DAYS_AHEAD)
   return db.transaction('rw', db.customers, db.orders, async () => {
     const customers = (await db.customers.toArray()).filter((c) => !c.archived && c.standing?.active)
     if (customers.length === 0) return 0
-    const existing = await db.orders.where('deliveryDate').between(today, until, true, true).toArray()
     let created = 0
     for (const c of customers) {
       const s = c.standing!
       for (let d = today; d <= until; d = addDays(d, 1)) {
         if (d < s.startDate || weekdayOf(d) !== s.weekday) continue
-        if (existing.some((o) => o.customerId === c.id && o.deliveryDate === d && o.fromStanding)) continue
+        const id = standingOrderId(c.id!, d)
+        if (await db.orders.get(id)) continue
         await db.orders.add({
+          id,
+          no: await nextNo('orders'),
+          updatedAt: 1,
           customerId: c.id!,
           deliveryDate: d,
           fulfilment: s.fulfilment,
@@ -158,7 +168,7 @@ export async function ensureStandingOrders(today: string): Promise<number> {
 // ---------------- Supply check ----------------
 
 export interface SupplyLine {
-  varietyId: number
+  varietyId: string
   needed: number // heads in open orders due within 7 days
   inStock: number
   coming: number // estimated heads from batches due for harvest within 7 days
@@ -174,8 +184,8 @@ export async function supplyCheck(today: string): Promise<SupplyLine[]> {
     db.batches.where('stage').equals('transplanted').toArray(),
     db.varieties.toArray(),
   ])
-  const line = new Map<number, SupplyLine>()
-  const get = (id: number) => {
+  const line = new Map<string, SupplyLine>()
+  const get = (id: string) => {
     let l = line.get(id)
     if (!l) line.set(id, (l = { varietyId: id, needed: 0, inStock: 0, coming: 0, short: 0 }))
     return l

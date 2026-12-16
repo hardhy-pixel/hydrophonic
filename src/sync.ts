@@ -1,0 +1,325 @@
+import { createClient, type Session } from '@supabase/supabase-js'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { db, getMeta, markFromSync, onLocalChange, setMeta, SYNCED_TABLES, type SyncedTable } from './db'
+
+// Cloud sync with Supabase. The app always reads and writes the local database;
+// this module copies changes up ("push") and other devices' changes down ("pull").
+//
+// Cloud side (see supabase/migrations): one `records` table holding every synced record as
+// JSON, keyed by farm + table + id. Each write gets an increasing `seq`, which is how a device
+// asks "what changed since I last looked?". When two devices change the same record, the change
+// with the newer `updatedAt` wins, on the server and here.
+
+const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
+
+/** False when the build has no Supabase settings: the app then runs local-only. */
+export const cloudConfigured = Boolean(URL && KEY)
+export const supabase = cloudConfigured ? createClient(URL!, KEY!) : null
+
+export type Role = 'owner' | 'helper'
+
+/** Which farm this device syncs with, and as whom. Stored in the local meta table. */
+export interface FarmLink {
+  farmId: string
+  farmName: string
+  role: Role
+  userId: string
+  email: string
+}
+
+/** Records helpers may not see (enforced by the server; the app hides them too). */
+export const OWNER_ONLY_TABLES: readonly SyncedTable[] = ['payments', 'expenses']
+
+const PAGE = 500
+const LINK_KEY = 'farm'
+const CURSOR_KEY = 'cursor'
+const LAST_SYNC_KEY = 'lastSync'
+
+// ---------------- Status store (for the UI) ----------------
+
+export type SyncStatus = 'off' | 'signed-out' | 'idle' | 'syncing' | 'offline' | 'error'
+export interface SyncState {
+  status: SyncStatus
+  message?: string
+  lastSync?: number
+  pending: number // local changes not uploaded yet
+  link?: FarmLink
+}
+
+let state: SyncState = { status: cloudConfigured ? 'idle' : 'off', pending: 0 }
+const listeners = new Set<() => void>()
+function setState(patch: Partial<SyncState>) {
+  state = { ...state, ...patch }
+  for (const l of listeners) l()
+}
+
+export function useSyncState(): SyncState {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => state,
+  )
+}
+
+/** The signed-in Supabase session, kept current. */
+export function useSession(): Session | null | undefined {
+  const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null)
+  useEffect(() => {
+    if (!supabase) return
+    void supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))
+    return () => data.subscription.unsubscribe()
+  }, [])
+  return session
+}
+
+/** True when this device is linked to a farm as a helper: money screens are hidden. */
+export function useIsHelper(): boolean {
+  return useSyncState().link?.role === 'helper'
+}
+
+// ---------------- Push / pull ----------------
+
+type LocalRow = Record<string, unknown> & { id: string; updatedAt?: number; dirty?: 0 | 1 }
+export interface CloudRow {
+  tbl: string
+  id: string
+  data: Record<string, unknown>
+  updated_at: number
+  deleted: boolean
+  seq: number
+}
+
+function tablesFor(link: FarmLink): readonly SyncedTable[] {
+  return link.role === 'owner' ? SYNCED_TABLES : SYNCED_TABLES.filter((t) => !OWNER_ONLY_TABLES.includes(t))
+}
+
+async function push(link: FarmLink): Promise<void> {
+  const client = supabase!
+  for (const name of tablesFor(link)) {
+    const table = db.table<LocalRow, string>(name)
+    const dirty = await table.where('dirty').equals(1).toArray()
+    for (let i = 0; i < dirty.length; i += PAGE) {
+      const chunk = dirty.slice(i, i + PAGE)
+      const payload = chunk.map((r) => {
+        const { dirty: _d, updatedAt, ...data } = r
+        return { farm_id: link.farmId, tbl: name, id: r.id, data, updated_at: updatedAt ?? 0, deleted: false }
+      })
+      const { error } = await client.from('records').upsert(payload, { onConflict: 'farm_id,tbl,id' })
+      if (error) throw new Error(error.message)
+      // Mark uploaded, unless the record changed again while uploading.
+      await db.transaction('rw', table, async (tx) => {
+        markFromSync(tx)
+        for (const r of chunk) {
+          const cur = await table.get(r.id)
+          if (cur && cur.updatedAt === r.updatedAt) await table.update(r.id, { dirty: 0 })
+        }
+      })
+    }
+  }
+
+  const allowed = new Set<string>(tablesFor(link))
+  const tombs = (await db.tombstones.toArray()).filter((t) => allowed.has(t.tbl))
+  for (let i = 0; i < tombs.length; i += PAGE) {
+    const chunk = tombs.slice(i, i + PAGE)
+    const payload = chunk.map((t) => ({
+      farm_id: link.farmId,
+      tbl: t.tbl,
+      id: t.id,
+      data: {},
+      updated_at: t.deletedAt,
+      deleted: true,
+    }))
+    const { error } = await client.from('records').upsert(payload, { onConflict: 'farm_id,tbl,id' })
+    if (error) throw new Error(error.message)
+    await db.tombstones.bulkDelete(chunk.map((t) => [t.tbl, t.id] as [string, string]))
+  }
+}
+
+async function pull(link: FarmLink): Promise<void> {
+  const client = supabase!
+  let cursor = (await getMeta<number>(CURSOR_KEY)) ?? 0
+  for (;;) {
+    const { data, error } = await client
+      .from('records')
+      .select('tbl,id,data,updated_at,deleted,seq')
+      .eq('farm_id', link.farmId)
+      .gt('seq', cursor)
+      .order('seq')
+      .limit(PAGE)
+    if (error) throw new Error(error.message)
+    const rows = (data ?? []) as CloudRow[]
+    if (rows.length === 0) return
+
+    cursor = rows[rows.length - 1].seq
+    await applyRemoteRows(rows, cursor)
+    if (rows.length < PAGE) return
+  }
+}
+
+/** Writes rows from the cloud into the local database. Exported for testing. */
+export async function applyRemoteRows(rows: CloudRow[], cursor?: number): Promise<void> {
+  const known = new Set<string>(SYNCED_TABLES)
+  await db.transaction('rw', [...SYNCED_TABLES.map((t) => db.table(t)), db.tombstones, db.meta], async (tx) => {
+    markFromSync(tx)
+    for (const r of rows) {
+      if (!known.has(r.tbl)) continue
+      const table = db.table<LocalRow, string>(r.tbl)
+      const local = await table.get(r.id)
+      // A newer change made here wins; it uploads on the next push.
+      if (local?.dirty && (local.updatedAt ?? 0) > r.updated_at) continue
+      const tomb = await db.tombstones.get([r.tbl, r.id])
+      if (tomb && tomb.deletedAt > r.updated_at) continue
+      if (tomb) await db.tombstones.delete([r.tbl, r.id])
+      if (r.deleted) await table.delete(r.id)
+      else await table.put({ ...r.data, id: r.id, updatedAt: r.updated_at, dirty: 0 })
+    }
+    if (cursor !== undefined) await db.meta.put({ key: CURSOR_KEY, value: cursor })
+  })
+}
+
+async function countPending(link?: FarmLink): Promise<number> {
+  const tables = link ? tablesFor(link) : SYNCED_TABLES
+  let n = await db.tombstones.count()
+  for (const t of tables) n += await db.table(t).where('dirty').equals(1).count()
+  return n
+}
+
+// ---------------- Scheduling ----------------
+
+let running = false
+let again = false
+let timer: ReturnType<typeof setTimeout> | undefined
+
+/** Runs one push + pull now (or right after the current one). */
+export async function syncNow(): Promise<void> {
+  if (!supabase) return
+  if (running) {
+    again = true
+    return
+  }
+  const link = await getMeta<FarmLink>(LINK_KEY)
+  setState({ link, lastSync: await getMeta<number>(LAST_SYNC_KEY), pending: await countPending(link) })
+  if (!link) return setState({ status: 'idle', message: undefined })
+
+  const { data } = await supabase.auth.getSession()
+  if (!data.session) return setState({ status: 'signed-out', message: 'Sign in to sync.' })
+  if (data.session.user.id !== link.userId)
+    return setState({ status: 'error', message: `This device is linked to ${link.email}. Sign in with that account.` })
+  if (!navigator.onLine) return setState({ status: 'offline', message: undefined })
+
+  running = true
+  setState({ status: 'syncing', message: undefined })
+  try {
+    await push(link)
+    await pull(link)
+    const now = Date.now()
+    await setMeta(LAST_SYNC_KEY, now)
+    setState({ status: 'idle', lastSync: now })
+  } catch (e) {
+    setState({ status: navigator.onLine ? 'error' : 'offline', message: (e as Error).message })
+  } finally {
+    running = false
+    setState({ pending: await countPending(link) })
+    if (again) {
+      again = false
+      schedule(500)
+    }
+  }
+}
+
+function schedule(ms: number) {
+  clearTimeout(timer)
+  timer = setTimeout(() => void syncNow(), ms)
+}
+
+let started = false
+/** Called once at app start. Syncs on start, after local changes, when back online, and every minute. */
+export function startSync(): void {
+  if (started || !supabase) return
+  started = true
+  onLocalChange(() => {
+    void countPending(state.link).then((pending) => setState({ pending }))
+    schedule(3000)
+  })
+  window.addEventListener('online', () => schedule(0))
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') schedule(0)
+  })
+  setInterval(() => {
+    if (document.visibilityState === 'visible') void syncNow()
+  }, 60_000)
+  supabase.auth.onAuthStateChange((event) => {
+    if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') schedule(0)
+  })
+  schedule(0)
+}
+
+// ---------------- Account and farm actions (used by the Cloud screen) ----------------
+
+export interface FarmChoice {
+  farm_id: string
+  name: string
+  role: Role
+}
+
+/** Joins any farms that invited this email, then lists the user's farms. */
+export async function myFarms(): Promise<FarmChoice[]> {
+  const client = supabase!
+  const accepted = await client.rpc('accept_invites')
+  if (accepted.error) throw new Error(accepted.error.message)
+  const { data, error } = await client.rpc('my_farms')
+  if (error) throw new Error(error.message)
+  return (data ?? []) as FarmChoice[]
+}
+
+async function linkDevice(session: Session, farm: FarmChoice): Promise<void> {
+  await setMeta(LINK_KEY, {
+    farmId: farm.farm_id,
+    farmName: farm.name,
+    role: farm.role,
+    userId: session.user.id,
+    email: session.user.email ?? '',
+  } satisfies FarmLink)
+  await setMeta(CURSOR_KEY, 0)
+}
+
+/** First device: creates the farm and uploads everything on this device. */
+export async function createFarmAndUpload(session: Session, name: string): Promise<void> {
+  const { data, error } = await supabase!.rpc('create_farm', { p_name: name })
+  if (error) throw new Error(error.message)
+  await linkDevice(session, { farm_id: data as string, name, role: 'owner' })
+  await syncNow()
+}
+
+/** Number of records on this device (shown before replacing them). */
+export async function localRecordCount(): Promise<number> {
+  let n = 0
+  for (const t of SYNCED_TABLES) n += await db.table(t).count()
+  return n
+}
+
+/** Another device or a helper: replaces this device's data with the farm's. */
+export async function joinFarmAndDownload(session: Session, farm: FarmChoice): Promise<void> {
+  await db.transaction('rw', [...SYNCED_TABLES.map((t) => db.table(t)), db.tombstones], async (tx) => {
+    markFromSync(tx)
+    for (const t of SYNCED_TABLES) await db.table(t).clear()
+    await db.tombstones.clear()
+  })
+  await linkDevice(session, farm)
+  await syncNow()
+}
+
+/** Unlinks this device and signs out. Local data stays and will upload again if linked to a new farm. */
+export async function disconnectDevice(): Promise<void> {
+  await db.transaction('rw', [...SYNCED_TABLES.map((t) => db.table(t)), db.meta], async (tx) => {
+    markFromSync(tx)
+    for (const t of SYNCED_TABLES) await db.table(t).toCollection().modify({ dirty: 1 })
+    await db.meta.bulkDelete([LINK_KEY, CURSOR_KEY, LAST_SYNC_KEY])
+  })
+  await supabase?.auth.signOut()
+  setState({ link: undefined, lastSync: undefined, status: 'idle', message: undefined, pending: await countPending() })
+}

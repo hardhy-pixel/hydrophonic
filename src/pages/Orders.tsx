@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { db } from '../db'
 import { useNow } from '../hooks'
+import { useIsHelper } from '../sync'
 import { PAY_LABEL, PAY_TONE, STATUS_LABEL } from '../labels'
 import { addDays, daysBetween, formatDate, relativeDays, toISODate } from '../logic'
 import { allAccounts, ensureStandingOrders, isOpen, money, orderHeads, orderTotal, payStatus, supplyCheck } from '../orders'
@@ -11,6 +12,7 @@ import { Badge, Empty, Section } from '../ui'
 type Tab = 'upcoming' | 'unpaid' | 'past'
 
 export function Orders() {
+  const helper = useIsHelper()
   const today = toISODate(useNow())
   useEffect(() => {
     void ensureStandingOrders(today)
@@ -24,8 +26,8 @@ export function Orders() {
   const [tab, setTab] = useState<Tab>('upcoming')
   if (!orders || !customers || !varieties || !accounts || !supply) return null
 
-  const cName = (id: number) => customers.find((c) => c.id === id)?.name ?? '?'
-  const vName = (id: number) => varieties.find((v) => v.id === id)?.name ?? '?'
+  const cName = (id: string) => customers.find((c) => c.id === id)?.name ?? '?'
+  const vName = (id: string) => varieties.find((v) => v.id === id)?.name ?? '?'
 
   const upcoming = orders.filter(isOpen).sort((a, b) => a.deliveryDate.localeCompare(b.deliveryDate))
   const unpaid = orders
@@ -78,9 +80,11 @@ export function Orders() {
         <button role="tab" aria-selected={tab === 'upcoming'} onClick={() => setTab('upcoming')}>
           Upcoming ({upcoming.length})
         </button>
-        <button role="tab" aria-selected={tab === 'unpaid'} onClick={() => setTab('unpaid')}>
-          Unpaid ({unpaid.length})
-        </button>
+        {!helper && (
+          <button role="tab" aria-selected={tab === 'unpaid'} onClick={() => setTab('unpaid')}>
+            Unpaid ({unpaid.length})
+          </button>
+        )}
         <button role="tab" aria-selected={tab === 'past'} onClick={() => setTab('past')}>
           Past
         </button>
@@ -119,7 +123,7 @@ export function Orders() {
         </>
       )}
 
-      {tab === 'unpaid' && (
+      {tab === 'unpaid' && !helper && (
         <>
           {unpaid.length === 0 ? (
             <Empty>Everything delivered is paid.</Empty>
@@ -140,7 +144,7 @@ export function Orders() {
                       </strong>{' '}
                       <Badge tone={PAY_TONE[ps]}>{PAY_LABEL[ps]}</Badge>
                       <small>
-                        Order #{o.id} delivered {formatDate(o.deliveryDate)} · {age} days ago
+                        Order #{o.no} delivered {formatDate(o.deliveryDate)} · {age} days ago
                       </small>
                     </span>
                   </Link>
@@ -165,7 +169,7 @@ export function Orders() {
                         {cName(o.customerId)} · {formatDate(o.deliveryDate)} · {money(orderTotal(o))}
                       </strong>{' '}
                       <Badge tone={o.status === 'cancelled' ? 'muted' : 'ok'}>{STATUS_LABEL[o.status]}</Badge>{' '}
-                      {ps && <Badge tone={PAY_TONE[ps]}>{PAY_LABEL[ps]}</Badge>}
+                      {ps && !helper && <Badge tone={PAY_TONE[ps]}>{PAY_LABEL[ps]}</Badge>}
                     </span>
                   </Link>
                 </li>

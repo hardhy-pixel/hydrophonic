@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { HashRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { ErrorBoundary } from './ErrorBoundary'
+import { Cloud } from './pages/Cloud'
+import { useIsHelper } from './sync'
 import { BatchDetail } from './pages/BatchDetail'
 import { Batches } from './pages/Batches'
 import { CustomerDetail } from './pages/CustomerDetail'
@@ -15,6 +17,17 @@ import { ReservoirDetail } from './pages/ReservoirDetail'
 import { Reservoirs } from './pages/Reservoirs'
 import { Setup } from './pages/Setup'
 import { Stock } from './pages/Stock'
+
+/** Money screens: hidden from helpers (the server doesn't send them money records either). */
+function OwnerOnly({ children }: { children: ReactNode }) {
+  return useIsHelper() ? (
+    <div className="page">
+      <p className="empty">Only farm owners can see money screens.</p>
+    </div>
+  ) : (
+    children
+  )
+}
 
 /** Resets the error screen whenever the user navigates to another page. */
 function RouteBoundary({ children }: { children: ReactNode }) {
@@ -41,8 +54,9 @@ export default function App() {
           <Route path="/orders/:id/edit" element={<OrderEdit />} />
           <Route path="/customers" element={<Customers />} />
           <Route path="/customers/:id" element={<CustomerDetail />} />
-          <Route path="/report" element={<Report />} />
-          <Route path="/expenses" element={<Expenses />} />
+          <Route path="/report" element={<OwnerOnly><Report /></OwnerOnly>} />
+          <Route path="/expenses" element={<OwnerOnly><Expenses /></OwnerOnly>} />
+          <Route path="/cloud" element={<Cloud />} />
           <Route path="/setup" element={<Setup />} />
           <Route path="*" element={<Home />} />
         </Routes>

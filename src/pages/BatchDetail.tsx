@@ -29,7 +29,7 @@ const OBS_TYPES: { value: ObservationType; label: string }[] = [
 ]
 
 export function BatchDetail() {
-  const id = Number(useParams().id)
+  const id = useParams().id!
   const batch = useLiveQuery(() => db.batches.get(id), [id])
   const variety = useLiveQuery(async () => (batch ? db.varieties.get(batch.varietyId) : undefined), [batch?.varietyId])
   const systems = useLiveQuery(() => db.systems.toArray(), [])
@@ -62,7 +62,7 @@ export function BatchDetail() {
         <Link to="/batches">← Batches</Link>
       </p>
       <h1>
-        #{batch.id} {variety.name} <Badge tone={STAGE_TONE[label]}>{label}</Badge>
+        #{batch.no} {variety.name} <Badge tone={STAGE_TONE[label]}>{label}</Badge>
       </h1>
       <dl className="facts">
         <dt>Plants</dt>
@@ -169,7 +169,7 @@ function TransplantForm({
   onDone: () => void
 }) {
   const options = systems.filter((s) => !s.archived).map((s) => ({ s, free: freeSites(s, allBatches, batch.id) }))
-  const [systemId, setSystemId] = useState(options.find((o) => o.free > 0)?.s.id ?? options[0]?.s.id ?? 0)
+  const [systemId, setSystemId] = useState(options.find((o) => o.free > 0)?.s.id ?? options[0]?.s.id ?? '')
   const [sites, setSites] = useState(String(batch.plants))
   const [date, setDate] = useState(todayISO())
   const [error, setError] = useState('')
@@ -202,7 +202,7 @@ function TransplantForm({
   return (
     <form className="card form" onSubmit={save}>
       <Field label="System">
-        <select value={systemId} onChange={(e) => setSystemId(Number(e.target.value))}>
+        <select value={systemId} onChange={(e) => setSystemId(e.target.value)}>
           {options.map(({ s, free }) => (
             <option key={s.id} value={s.id}>
               {s.name} — {free} of {s.plantSites} sites free
@@ -329,7 +329,7 @@ function HarvestList({ batch }: { batch: Batch }) {
   )
 }
 
-function FailForm({ id, onDone }: { id: number; onDone: () => void }) {
+function FailForm({ id, onDone }: { id: string; onDone: () => void }) {
   const [reason, setReason] = useState('')
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -377,7 +377,7 @@ function AdjustHarvestForm({ batch, onDone }: { batch: Batch; onDone: () => void
   )
 }
 
-function ObservationForm({ batchId }: { batchId: number }) {
+function ObservationForm({ batchId }: { batchId: string }) {
   const [type, setType] = useState<ObservationType>('note')
   const [detail, setDetail] = useState('')
   const [date, setDate] = useState(todayISO())

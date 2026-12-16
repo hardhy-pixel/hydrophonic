@@ -24,7 +24,7 @@ export function Report() {
   const r = reports.get(month)!
 
   const owed = [...accounts.values()].reduce((s, a) => s + Math.max(0, a.owed), 0)
-  const cName = (id: number) => customers.find((c) => c.id === id)?.name ?? '?'
+  const cName = (id: string) => customers.find((c) => c.id === id)?.name ?? '?'
   const cats = Object.entries(r.expensesByCategory).sort((a, b) => b[1] - a[1]) as [
     Parameters<typeof categoryLabel>[0],
     number,

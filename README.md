@@ -20,12 +20,26 @@ The full product requirements (PRD) live in the Claude doc "Lettuce farm managem
 | FR-3 (part) | Tasks on the Today screen: manual tasks, plus automatic "recheck" tasks from out-of-range readings |
 | FR-10 (part) | Today screen: reservoir alerts, orders due today and tomorrow, unpaid total, open tasks, stock, transplants and harvests due in the next 7 days |
 | FR-12 | Nutrient log: pH / EC / water °C readings, out-of-range alerts, missing-reading flag after 10:00, reservoir actions, 30-day charts |
+| Sync + helpers | Supabase account, farm in the cloud, several devices, helpers by email invite; helpers never see payments, expenses or reports (enforced by the database) |
 
-Not built yet: helper accounts, cloud sync. Shelf life (5 days) and reading time (10:00) are constants in code until a settings screen exists.
+Shelf life (5 days) and reading time (10:00) are constants in code until a settings screen exists.
 
-## Data
+## Data and sync
 
-Everything is stored **on the device** (IndexedDB via Dexie), so it works with no signal. There is no cloud backup yet: clearing the browser's site data deletes it. Cloud sync with Supabase is the planned next step.
+The app always reads and writes the database **on the device** (IndexedDB via Dexie), so it works with no signal. When a device is linked to a farm (Setup → Cloud sync and helpers), changes upload a few seconds after they're made, and other devices' changes download on start, every minute, and when the connection comes back.
+
+- Every record has a random UUID, `updatedAt` and a `dirty` flag, set by hooks in `db.ts`. Deletes are queued as tombstones.
+- Cloud: one `records` table (farm, table, id, JSON, `updated_at`, `deleted`, `seq`). Devices pull `seq > last seen`. When two devices change the same record, the newer change wins, on the server (trigger) and on the device.
+- Row level security: members see only their farm; helpers can't read or write `payments` or `expenses`; only owners invite or remove people.
+- Standing orders have a fixed id (customer + date), so two devices creating next week's order make one order, not two.
+- Known limit: if two people change the same stock lot offline at the same time (e.g. both deliver orders), the later change wins and the count may need a manual correction.
+- Upgrading from the first version: on first start the old `leaflog` database is copied into `leaflog-sync` with new ids; the old database is left untouched as a backup.
+
+### Cloud setup
+
+1. Copy `.env.example` to `.env.local` and fill in the Supabase URL and publishable key (Project Settings → API). Without them the app runs local-only.
+2. Apply `supabase/migrations/*.sql` to the project (already done for the "hydro" project).
+3. In Supabase → Authentication → URL Configuration, set the Site URL to where the app runs (e.g. `http://localhost:5173` while developing) so the confirmation email link lands back in the app.
 
 ## Run it
 
@@ -45,7 +59,11 @@ npm run lint
 
 ## Code map
 
-- `src/db.ts`: database tables and types
+- `src/db.ts`: database tables and types, UUIDs, sync bookkeeping hooks
+- `src/migrate.ts`: one-time copy from the first database (number ids) to the new one
+- `src/sync.ts`: push / pull with Supabase, sync status, sign-in and farm actions
+- `src/pages/Cloud.tsx`: sign in, create or join a farm, invite and remove people
+- `supabase/migrations/`: the cloud database (tables, trigger, security rules)
 - `src/logic.ts`: dates, expected transplant/harvest, free plant sites, reading checks, `logReading`
 - `src/stock.ts`: `logHarvest`, `undoHarvest`, `removeStock` (oldest first), `stockLines`, shelf life
 - `src/orders.ts`: order totals, `deliverOrder`, `ensureStandingOrders`, payment allocation (`account`), `supplyCheck`, WhatsApp link
