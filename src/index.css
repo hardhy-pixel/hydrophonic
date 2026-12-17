@@ -408,6 +408,7 @@ input[type='checkbox'] {
 }
 
 .hero-text .eyebrow {
+  font-family: 'Outfit Variable', system-ui, sans-serif;
   font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -416,12 +417,14 @@ input[type='checkbox'] {
 }
 
 .hero-text h1 {
-  font-family: var(--serif);
-  font-size: 2.3rem;
-  font-weight: 600;
-  line-height: 1.1;
-  margin: 4px 0 2px;
-  text-shadow: 0 1px 12px rgb(0 0 0 / 0.35);
+  font-family: 'Outfit Variable', system-ui, sans-serif;
+  font-size: clamp(2.8rem, 8vw + 0.5rem, 4.75rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+  margin: 6px 0 8px;
+  text-wrap: balance;
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.35);
 }
 
 .hero-text p {

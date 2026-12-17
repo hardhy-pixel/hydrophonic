@@ -109,8 +109,8 @@ export function Home() {
           <Link to="/setup">Setup</Link>
         </nav>
         <div className="hero-text">
-          <span className="eyebrow">{farmName ?? 'LeafLog'}</span>
-          <h1>{greeting}</h1>
+          <span className="eyebrow">{greeting}</span>
+          <h1>{farmName ?? 'LeafLog'}</h1>
           <p>{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         </div>
       </header>

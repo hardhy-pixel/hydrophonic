@@ -17,7 +17,12 @@ export default defineConfig({
       includeAssets: ['icon.svg', 'hero.jpg'],
       // A new version takes over as soon as it is downloaded, even while other LeafLog tabs are
       // open (otherwise it waits until every tab is closed). Old saved copies are removed.
-      workbox: { skipWaiting: true, clientsClaim: true, cleanupOutdatedCaches: true },
+      workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
+        globPatterns: ['**/*.{js,css,html,woff2}'], // fonts too, so headings look the same offline
+      },
       manifest: {
         name: 'LeafLog — hydroponic lettuce',
         short_name: 'LeafLog',
