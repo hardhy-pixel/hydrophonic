@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { APP_VERSION } from '../appUpdate'
 import { formatDateTime } from '../logic'
 import {
   cloudConfigured,
@@ -60,6 +61,10 @@ export function Cloud() {
       ) : (
         <ChooseFarm session={session} />
       )}
+      <p className="note">
+        App version {APP_VERSION}. New versions install by themselves; if this one looks old, close every LeafLog
+        tab or window and open it again.
+      </p>
     </div>
   )
 }

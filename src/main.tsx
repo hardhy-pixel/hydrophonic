@@ -2,9 +2,12 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { startAppUpdates } from './appUpdate'
 import { backfillBatchTasks } from './batchTasks'
 import { migrateFromV1 } from './migrate'
 import { startSync } from './sync'
+
+startAppUpdates()
 
 // Copy data from the old database once (before the first screen shows), then start syncing.
 migrateFromV1()

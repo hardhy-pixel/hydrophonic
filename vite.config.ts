@@ -6,11 +6,14 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig({
   // GitHub Pages serves the app under /<repo>/; the deploy workflow sets BASE_PATH.
   base: process.env.BASE_PATH ?? '/',
+  // Shown on the Cloud page so you can tell which version a device is running.
+  define: { __APP_VERSION__: JSON.stringify((process.env.GITHUB_SHA ?? 'dev').slice(0, 7)) },
   plugins: [
     react(),
     // Installable on Android/iPhone home screens and usable offline.
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false, // registered in src/appUpdate.ts, which also checks for updates regularly
       includeAssets: ['icon.svg', 'hero.jpg'],
       manifest: {
         name: 'LeafLog — hydroponic lettuce',
