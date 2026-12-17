@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { HashRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { Logo } from './Logo'
 import { ErrorBoundary } from './ErrorBoundary'
 import { Cloud } from './pages/Cloud'
 import { useIsAdmin, useIsHelper } from './sync'
@@ -70,8 +71,7 @@ export default function App() {
       {/* Bottom tab bar on phones; a left side menu on wide screens (see index.css). */}
       <nav className="tabbar" aria-label="Main">
         <span className="nav-brand">
-          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="28" height="28" />
-          LeafLog
+          <Logo tagline={false} />
         </span>
         <NavLink to="/" end>
           Today

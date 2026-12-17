@@ -24,8 +24,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,woff2}'], // fonts too, so headings look the same offline
       },
       manifest: {
-        name: 'LeafLog — hydroponic lettuce',
-        short_name: 'LeafLog',
+        name: 'Leafy Grow',
+        short_name: 'Leafy Grow',
         description: 'Batches, reservoirs, harvests and orders for a small hydroponic lettuce farm.',
         theme_color: '#2f7d32',
         background_color: '#f6f7f4',

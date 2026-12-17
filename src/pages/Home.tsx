@@ -16,6 +16,7 @@ import {
   toISODate,
 } from '../logic'
 import { useNow } from '../hooks'
+import { Logo } from '../Logo'
 import { SyncLine } from '../SyncLine'
 import { SendTasksPanel } from '../TeamWhatsApp'
 import { useIsHelper, useSyncState } from '../sync'
@@ -110,7 +111,9 @@ export function Home() {
         </nav>
         <div className="hero-text">
           <span className="eyebrow">{greeting}</span>
-          <h1>{farmName ?? 'LeafLog'}</h1>
+          <h1 aria-label={farmName ?? 'Leafy Grow'}>
+            <Logo onPhoto />
+          </h1>
           <p>{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         </div>
       </header>

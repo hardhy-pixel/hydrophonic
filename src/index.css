@@ -382,7 +382,7 @@ input[type='checkbox'] {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(180deg, rgb(8 20 10 / 0.45) 0%, rgb(8 20 10 / 0.05) 35%, rgb(8 20 10 / 0.7) 100%);
+  background: linear-gradient(180deg, rgb(8 20 10 / 0.45) 0%, rgb(8 20 10 / 0.3) 35%, rgb(8 20 10 / 0.8) 100%);
 }
 
 .hero-links {
@@ -417,14 +417,10 @@ input[type='checkbox'] {
 }
 
 .hero-text h1 {
-  font-family: 'Outfit Variable', system-ui, sans-serif;
-  font-size: clamp(2.8rem, 8vw + 0.5rem, 4.75rem);
-  font-weight: 800;
-  line-height: 0.95;
-  letter-spacing: -0.035em;
-  margin: 6px 0 8px;
-  text-wrap: balance;
-  text-shadow: 0 2px 18px rgb(0 0 0 / 0.35);
+  font-size: clamp(2.3rem, 7vw + 0.3rem, 3.6rem);
+  font-weight: 400;
+  line-height: 1;
+  margin: 8px 0 10px;
 }
 
 .hero-text p {
@@ -529,7 +525,7 @@ input[type='checkbox'] {
   }
 
   .hero-text h1 {
-    font-size: 3.2rem;
+    font-size: 3.8rem;
   }
 
   .hero-text p {
@@ -1159,9 +1155,7 @@ a.button.whatsapp::before {
     align-items: center;
     gap: 10px;
     padding: 4px 12px 20px;
-    font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
     font-size: 1.35rem;
-    font-weight: 600;
     color: var(--text);
   }
 
@@ -1279,4 +1273,76 @@ a.button.whatsapp::before {
 
 .alltime-head strong {
   font-size: 1.5rem;
+}
+
+/* ---------- Leafy Grow logo ---------- */
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28em;
+  font-family: 'Lora Variable', Georgia, serif;
+  line-height: 1;
+  color: var(--text);
+}
+
+.logo .leaf-mark {
+  flex: none;
+  width: 1.45em;
+  height: 1.45em;
+}
+
+.logo-words {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+}
+
+.logo-name {
+  white-space: nowrap;
+}
+
+.logo-name em {
+  font-style: italic;
+  font-weight: 500;
+}
+
+.logo-name b {
+  font-weight: 700;
+}
+
+.logo-tag {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  font-family: 'Outfit Variable', system-ui, sans-serif;
+  font-size: max(0.26em, 0.62rem);
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #8cc06b;
+}
+
+.logo-tag::before {
+  content: '';
+  flex: none;
+  width: 2.4em;
+  height: 2px;
+  background: #a6824f;
+}
+
+.logo.on-photo {
+  color: #fff;
+  text-shadow: 0 2px 16px rgb(0 0 0 / 0.4);
+}
+
+.logo.on-photo .logo-tag {
+  color: #f1f8e9;
+  font-weight: 600;
+}
+
+.logo.on-photo .leaf-mark {
+  width: 1.7em;
+  height: 1.7em;
+  filter: drop-shadow(0 2px 10px rgb(0 0 0 / 0.35));
 }
