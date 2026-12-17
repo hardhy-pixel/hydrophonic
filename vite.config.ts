@@ -14,7 +14,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false, // registered in src/appUpdate.ts, which also checks for updates regularly
-      includeAssets: ['icon.svg', 'hero.jpg'],
+      includeAssets: ['favicon.png', 'apple-touch-icon.png', 'hero.jpg'],
       // A new version takes over as soon as it is downloaded, even while other LeafLog tabs are
       // open (otherwise it waits until every tab is closed). Old saved copies are removed.
       workbox: {
@@ -31,7 +31,11 @@ export default defineConfig({
         background_color: '#f6f7f4',
         display: 'standalone',
         start_url: '.',
-        icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
       },
     }),
   ],
