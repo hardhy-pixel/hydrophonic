@@ -907,6 +907,49 @@ button.link {
   }
 }
 
+/* WhatsApp: tasks button and number form */
+a.button.whatsapp {
+  min-height: 44px;
+  border-color: #25d366;
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+a.button.whatsapp::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: #25d366;
+}
+
+.phone-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.phone-form input {
+  flex: 1 1 160px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.phone-form button {
+  min-height: 44px;
+}
+
+.send-tasks {
+  margin-bottom: 12px;
+}
+
 /* People list on the access screen */
 .row.person {
   gap: 12px;

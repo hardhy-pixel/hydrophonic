@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { APP_VERSION } from '../appUpdate'
 import { formatDateTime } from '../logic'
 import {
@@ -30,6 +31,8 @@ const ROLE_HELP: Record<Role, string> = {
   helper:
     'As a helper you can log batches, readings, harvests, tasks and deliveries. Money (payments, expenses, reports) is only visible to owners and the super admin.',
 }
+import { todayWork, validPhone, type Member } from '../team'
+import { PhoneEditor, WhatsAppTasks } from '../TeamWhatsApp'
 import { Badge, Empty, ErrorText, Field, Section } from '../ui'
 
 export function Cloud() {
@@ -385,7 +388,7 @@ function Linked({ link, session }: { link: FarmLink; session: Session }) {
 
       <YourName session={session} />
 
-      <People farmId={link.farmId} myId={session.user.id} canManage={link.role === 'super_admin'} />
+      <People farmId={link.farmId} farmName={link.farmName} myId={session.user.id} canManage={link.role === 'super_admin'} />
 
       <p className="note">{ROLE_HELP[link.role]}</p>
 
@@ -482,15 +485,10 @@ function YourName({ session }: { session: Session }) {
   )
 }
 
-interface Member {
-  user_id: string
-  email: string
-  name: string | null
-  role: Role
-}
 interface Invite {
   email: string
   role: Role
+  phone: string | null
 }
 
 const ROLE_OPTIONS: { value: Role; label: string }[] = [
@@ -501,9 +499,9 @@ const ROLE_OPTIONS: { value: Role; label: string }[] = [
 
 async function fetchPeople(farmId: string, canManage: boolean) {
   const [m, i] = await Promise.all([
-    supabase!.from('farm_members').select('user_id,email,name,role').eq('farm_id', farmId).order('joined_at'),
+    supabase!.from('farm_members').select('user_id,email,name,role,phone').eq('farm_id', farmId).order('joined_at'),
     canManage
-      ? supabase!.from('farm_invites').select('email,role').eq('farm_id', farmId).order('created_at')
+      ? supabase!.from('farm_invites').select('email,role,phone').eq('farm_id', farmId).order('created_at')
       : Promise.resolve({ data: [], error: null }),
   ])
   if (m.error || i.error) throw new Error((m.error ?? i.error)!.message)
@@ -511,11 +509,23 @@ async function fetchPeople(farmId: string, canManage: boolean) {
 }
 
 /** Everyone sees who is on the farm; only the super admin can change it. */
-function People({ farmId, myId, canManage }: { farmId: string; myId: string; canManage: boolean }) {
+function People({
+  farmId,
+  farmName,
+  myId,
+  canManage,
+}: {
+  farmId: string
+  farmName: string
+  myId: string
+  canManage: boolean
+}) {
   const [members, setMembers] = useState<Member[]>([])
   const [invites, setInvites] = useState<Invite[]>([])
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<Role>('helper')
+  const [phone, setPhone] = useState('')
+  const work = useLiveQuery(todayWork, [])
   const [error, setError] = useState('')
   const [confirmRemove, setConfirmRemove] = useState<string>()
 
@@ -547,9 +557,13 @@ function People({ farmId, myId, canManage }: { farmId: string; myId: string; can
     e.preventDefault()
     const em = email.trim().toLowerCase()
     if (!em.includes('@')) return setError('Enter their email address.')
-    const { error } = await supabase!.from('farm_invites').insert({ farm_id: farmId, email: em, role })
+    if (phone.trim() && !validPhone(phone)) return setError('Use digits with the country code, e.g. +960 7771234.')
+    const { error } = await supabase!
+      .from('farm_invites')
+      .insert({ farm_id: farmId, email: em, role, phone: phone.trim() || null })
     if (error) return setError(error.code === '23505' ? 'That email is already invited.' : error.message)
     setEmail('')
+    setPhone('')
     setError('')
     await load()
   }
@@ -575,9 +589,16 @@ function People({ farmId, myId, canManage }: { farmId: string; myId: string; can
             <span>
               <strong>{m.name || m.email.split('@')[0]}</strong>
               {m.user_id === myId && <Badge tone="ok">You</Badge>}
-              <small>{m.email}</small>
+              <small>
+                {m.email}
+                {m.phone && ` · WhatsApp ${m.phone}`}
+              </small>
+              {(canManage || m.user_id === myId) && (
+                <PhoneEditor farmId={farmId} member={m} onSaved={() => void load()} />
+              )}
             </span>
             <span className="push-right person-actions">
+              {m.user_id !== myId && work && <WhatsAppTasks member={m} work={work} farmName={farmName} />}
               {canManage && !(m.user_id === myId && m.role === 'super_admin' && admins === 1) ? (
                 <select
                   aria-label={`Role for ${m.name || m.email}`}
@@ -623,6 +644,7 @@ function People({ farmId, myId, canManage }: { farmId: string; myId: string; can
           <li key={i.email} className="row static">
             <span>
               <strong>{i.email}</strong> <Badge tone="warn">invited</Badge> <Badge>{ROLE_LABEL[i.role]}</Badge>
+              {i.phone && <small>WhatsApp {i.phone}</small>}
               <small>Joins when they sign in to LeafLog with this email.</small>
             </span>
             <span className="push-right">
@@ -663,6 +685,9 @@ function People({ farmId, myId, canManage }: { farmId: string; myId: string; can
               </select>
             </Field>
           </div>
+          <Field label="WhatsApp number (optional)" hint="With the country code, e.g. +960 7771234">
+            <input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </Field>
           <ErrorText>{error}</ErrorText>
           <div className="buttons">
             <button type="submit" className="primary">

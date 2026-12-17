@@ -17,6 +17,7 @@ import {
 } from '../logic'
 import { useNow } from '../hooks'
 import { SyncLine } from '../SyncLine'
+import { SendTasksPanel } from '../TeamWhatsApp'
 import { useIsHelper, useSyncState } from '../sync'
 import { allAccounts, ensureStandingOrders, isOpen, money, orderHeads } from '../orders'
 import { batchesInSystem, readyByVariety } from '../harvest'
@@ -26,6 +27,7 @@ export function Home() {
   const helper = useIsHelper()
   const farmName = useSyncState().link?.farmName
   const now = useNow()
+  const [sending, setSending] = useState(false)
   const today = toISODate(now)
   // `today` in deps re-runs the query after midnight, so "read today" resets.
   const statuses = useLiveQuery(reservoirStatuses, [today])
@@ -186,7 +188,17 @@ export function Home() {
       </Section>
 
       <div id="tasks">
-        <Section title="Tasks this week">
+        <Section
+          title="Tasks this week"
+          action={
+            !helper && (
+              <button className="link" onClick={() => setSending((s) => !s)}>
+                WhatsApp helpers
+              </button>
+            )
+          }
+        >
+          {sending && <SendTasksPanel onClose={() => setSending(false)} />}
           <TaskForm />
           {weekTasks.length === 0 && <Empty>No tasks due this week.</Empty>}
           <ul className="list">

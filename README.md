@@ -20,7 +20,7 @@ The full product requirements (PRD) live in the Claude doc "Lettuce farm managem
 | FR-3 (part) | Tasks on the Today screen: manual tasks, plus automatic "recheck" tasks from out-of-range readings |
 | FR-10 (part) | Today screen: reservoir alerts, orders due today and tomorrow, unpaid total, open tasks, what is ready to harvest, transplants and harvests due in the next 7 days |
 | FR-12 | Nutrient log: pH / EC / water °C readings, out-of-range alerts, missing-reading flag after 10:00, reservoir actions, 30-day charts |
-| Sync + access | Supabase account, farm in the cloud, several devices, roles (super admin / owner / helper) by email invite, your name in the top bar; helpers never see payments, expenses or reports (enforced by the database) |
+| Sync + access | Supabase account, farm in the cloud, several devices, roles (super admin / owner / helper) by email invite, your name in the top bar; WhatsApp numbers for the team and a "WhatsApp tasks" button that opens WhatsApp with today's tasks and deliveries filled in; helpers never see payments, expenses or reports (enforced by the database) |
 
 Shelf life (5 days) and reading time (10:00) are constants in code until a settings screen exists.
 
