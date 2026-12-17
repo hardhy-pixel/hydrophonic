@@ -15,6 +15,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: false, // registered in src/appUpdate.ts, which also checks for updates regularly
       includeAssets: ['icon.svg', 'hero.jpg'],
+      // A new version takes over as soon as it is downloaded, even while other LeafLog tabs are
+      // open (otherwise it waits until every tab is closed). Old saved copies are removed.
+      workbox: { skipWaiting: true, clientsClaim: true, cleanupOutdatedCaches: true },
       manifest: {
         name: 'LeafLog — hydroponic lettuce',
         short_name: 'LeafLog',
