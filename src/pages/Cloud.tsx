@@ -6,6 +6,7 @@ import {
   cloudConfigured,
   createFarmAndUpload,
   disconnectDevice,
+  farmRecordCounts,
   joinFarmAndDownload,
   localRecordCount,
   myFarms,
@@ -156,27 +157,110 @@ function WrongAccount({ link, email }: { link: FarmLink; email: string }) {
   )
 }
 
-function ChooseFarm({ session }: { session: Session }) {
+/** The person's farms and how many records each holds, loaded together. */
+function useMyFarms() {
   const [farms, setFarms] = useState<FarmChoice[]>()
+  const [counts, setCounts] = useState<Map<string, number>>(new Map())
   const [localCount, setLocalCount] = useState(0)
-  const [name, setName] = useState('My farm')
-  const [confirmJoin, setConfirmJoin] = useState<string>()
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-
   useEffect(() => {
     let live = true
     Promise.all([myFarms(), localRecordCount()])
-      .then(([f, n]) => {
+      .then(async ([f, n]) => {
         if (!live) return
         setFarms(f)
         setLocalCount(n)
+        const c = await farmRecordCounts(f.map((x) => x.farm_id))
+        if (live) setCounts(c)
       })
       .catch((e: Error) => live && setError(e.message))
     return () => {
       live = false
     }
   }, [])
+  return { farms, counts, localCount, error }
+}
+
+/** Lists farms with their size; picking one replaces this device's data with that farm's. */
+function FarmList({
+  session,
+  farms,
+  counts,
+  localCount,
+  currentId,
+  pending = 0,
+}: {
+  session: Session
+  farms: FarmChoice[]
+  counts: Map<string, number>
+  localCount: number
+  currentId?: string
+  pending?: number
+}) {
+  const [confirmJoin, setConfirmJoin] = useState<string>()
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const verb = currentId ? 'Switch to this farm' : 'Use on this device'
+
+  async function join(f: FarmChoice) {
+    setBusy(true)
+    setError('')
+    try {
+      await joinFarmAndDownload(session, f)
+      setConfirmJoin(undefined)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <ul className="list">
+        {farms.map((f) => {
+          const n = counts.get(f.farm_id)
+          return (
+            <li key={f.farm_id} className="row static">
+              <span>
+                <strong>{f.name}</strong> <Badge tone="info">{ROLE_LABEL[f.role]}</Badge>
+                {f.farm_id === currentId && <Badge tone="ok">This device</Badge>}
+                <small>
+                  {n === undefined ? 'Counting records…' : n === 0 ? 'Empty: no records yet' : `${n} records in the cloud`}
+                </small>
+                {confirmJoin === f.farm_id && (localCount > 0 || pending > 0) && (
+                  <small className="bad-text">
+                    The {localCount} records on this device will be replaced by {f.name}'s records.
+                    {pending > 0 && ` ${pending} change(s) here have not uploaded yet and will be lost.`}
+                  </small>
+                )}
+              </span>
+              {f.farm_id !== currentId && (
+                <span className="push-right">
+                  {confirmJoin === f.farm_id || localCount === 0 ? (
+                    <button className="primary" disabled={busy} onClick={() => void join(f)}>
+                      {verb}
+                    </button>
+                  ) : (
+                    <button onClick={() => setConfirmJoin(f.farm_id)}>{verb}</button>
+                  )}
+                </span>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <ErrorText>{error}</ErrorText>
+    </>
+  )
+}
+
+function ChooseFarm({ session }: { session: Session }) {
+  const { farms, counts, localCount, error: loadError } = useMyFarms()
+  const [name, setName] = useState('')
+  const [showNew, setShowNew] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
   async function run(fn: () => Promise<void>) {
     setBusy(true)
@@ -197,43 +281,26 @@ function ChooseFarm({ session }: { session: Session }) {
           Sign out
         </button>
       </p>
-      <ErrorText>{error}</ErrorText>
-      {farms === undefined && !error && <p className="note">Looking for your farms…</p>}
+      <ErrorText>{loadError || error}</ErrorText>
+      {farms === undefined && !loadError && <p className="note">Looking for your farms…</p>}
 
       {farms && farms.length > 0 && (
         <Section title="Your farms">
-          <ul className="list">
-            {farms.map((f) => (
-              <li key={f.farm_id} className="row static">
-                <span>
-                  <strong>{f.name}</strong> <Badge tone="info">{ROLE_LABEL[f.role]}</Badge>
-                  {confirmJoin === f.farm_id && localCount > 0 && (
-                    <small className="bad-text">
-                      The {localCount} records on this device will be replaced by the farm's records.
-                    </small>
-                  )}
-                </span>
-                <span className="push-right">
-                  {confirmJoin === f.farm_id || localCount === 0 ? (
-                    <button
-                      className="primary"
-                      disabled={busy}
-                      onClick={() => run(() => joinFarmAndDownload(session, f))}
-                    >
-                      Use on this device
-                    </button>
-                  ) : (
-                    <button onClick={() => setConfirmJoin(f.farm_id)}>Use on this device</button>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <p className="note">Pick the farm whose records you want on this device.</p>
+          <FarmList session={session} farms={farms} counts={counts} localCount={localCount} />
         </Section>
       )}
 
-      {farms && (
-        <Section title={farms.length ? 'Or start a new farm' : 'Start your farm in the cloud'}>
+      {farms && farms.length > 0 && !showNew && (
+        <p>
+          <button className="quiet" onClick={() => setShowNew(true)}>
+            Start a different farm…
+          </button>
+        </p>
+      )}
+
+      {farms && (farms.length === 0 || showNew) && (
+        <Section title={farms.length ? 'Start a different farm' : 'Start your farm in the cloud'}>
           <form
             className="card form"
             onSubmit={(e) => {
@@ -243,8 +310,13 @@ function ChooseFarm({ session }: { session: Session }) {
             }}
           >
             <Field label="Farm name">
-              <input value={name} onChange={(e) => setName(e.target.value)} />
+              <input value={name} placeholder="e.g. Leafy Grow" onChange={(e) => setName(e.target.value)} />
             </Field>
+            {farms.length > 0 && (
+              <p className="bad-text">
+                This makes a separate farm. It won't share any records with {farms.map((f) => f.name).join(', ')}.
+              </p>
+            )}
             <p className="note">
               {localCount > 0
                 ? `The ${localCount} records on this device will be uploaded. You'll be the owner.`
@@ -304,6 +376,8 @@ function Linked({ link, session }: { link: FarmLink; session: Session }) {
         </div>
       </div>
 
+      <OtherFarms session={session} link={link} pending={sync.pending} />
+
       <YourName session={session} />
 
       <People farmId={link.farmId} myId={session.user.id} canManage={link.role === 'super_admin'} />
@@ -331,6 +405,27 @@ function Linked({ link, session }: { link: FarmLink; session: Session }) {
         )}
       </Section>
     </>
+  )
+}
+
+/** Shown when the person belongs to more than one farm, so a device on the wrong one can switch. */
+function OtherFarms({ session, link, pending }: { session: Session; link: FarmLink; pending: number }) {
+  const { farms, counts, localCount } = useMyFarms()
+  if (!farms || farms.length < 2) return null
+  return (
+    <Section title="Your farms">
+      <p className="note">
+        You belong to {farms.length} farms. This device shows only <strong>{link.farmName}</strong>.
+      </p>
+      <FarmList
+        session={session}
+        farms={farms}
+        counts={counts}
+        localCount={localCount}
+        currentId={link.farmId}
+        pending={pending}
+      />
+    </Section>
   )
 }
 

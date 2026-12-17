@@ -896,7 +896,8 @@ button.link {
 
 /* Phones: keep it to role, bell and the person. */
 @media (max-width: 559px) {
-  .topbar-action {
+  .topbar-action,
+  .topbar-farm {
     display: none !important;
   }
   .topbar-name {

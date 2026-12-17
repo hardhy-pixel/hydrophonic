@@ -341,6 +341,22 @@ export async function createFarmAndUpload(session: Session, name: string): Promi
   await syncNow()
 }
 
+/** Records each farm holds in the cloud (that this person may see), so an empty farm is easy to spot. */
+export async function farmRecordCounts(farmIds: string[]): Promise<Map<string, number>> {
+  const counts = await Promise.all(
+    farmIds.map(async (id) => {
+      const { count, error } = await supabase!
+        .from('records')
+        .select('id', { count: 'exact', head: true })
+        .eq('farm_id', id)
+        .eq('deleted', false)
+      if (error) throw new Error(error.message)
+      return [id, count ?? 0] as const
+    }),
+  )
+  return new Map(counts)
+}
+
 /** Number of records on this device (shown before replacing them). */
 export async function localRecordCount(): Promise<number> {
   let n = 0
@@ -348,8 +364,10 @@ export async function localRecordCount(): Promise<number> {
   return n
 }
 
-/** Another device or a helper: replaces this device's data with the farm's. */
+/** Another device, a helper, or switching farms: replaces this device's data with the farm's. */
 export async function joinFarmAndDownload(session: Session, farm: FarmChoice): Promise<void> {
+  // Let a sync of the previous farm finish first, so it can't write that farm's rows after the clear.
+  while (running) await new Promise((r) => setTimeout(r, 100))
   await db.transaction('rw', [...SYNCED_TABLES.map((t) => db.table(t)), db.tombstones], async (tx) => {
     markFromSync(tx)
     for (const t of SYNCED_TABLES) await db.table(t).clear()

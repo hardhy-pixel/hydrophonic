@@ -25,6 +25,7 @@ export function TopBar() {
           className={`topbar-role${link.role === 'super_admin' ? ' admin' : ''}`}
           title={link.role === 'super_admin' ? 'Manage access' : `${link.farmName}: your access`}
         >
+          <span className="topbar-farm">{link.farmName} · </span>
           {ROLE_LABEL[link.role]}
         </Link>
       )}
