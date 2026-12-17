@@ -76,7 +76,7 @@ export function BatchDetail() {
             ? `${formatDate(batch.transplantDate)} into ${system?.name ?? '?'} (${batch.plantSitesUsed} sites)`
             : `expected ${formatDate(expectedTransplant(batch, variety))}`}
         </dd>
-        <dt>Harvest</dt>
+        <dt>Ready to sell</dt>
         <dd>
           {formatDate(expectedHarvest(batch, variety))}
           {batch.expectedHarvestOverride ? ' (adjusted)' : ' (expected)'}
@@ -138,7 +138,7 @@ function StageActions({ batch, systems, allBatches }: { batch: Batch; systems: G
           )}
           {(batch.stage === 'transplanted' || batch.stage === 'harvesting') && (
             <button className="primary" onClick={() => setMode('harvest')}>
-              Log harvest
+              Log heads sold or cut
             </button>
           )}
           {batch.stage === 'harvesting' && (
@@ -151,7 +151,7 @@ function StageActions({ batch, systems, allBatches }: { batch: Batch; systems: G
               Finish batch (frees plant sites)
             </button>
           )}
-          {batch.stage !== 'sown' && <button onClick={() => setMode('adjust')}>Adjust harvest date</button>}
+          {batch.stage !== 'sown' && <button onClick={() => setMode('adjust')}>Adjust ready-to-sell date</button>}
           <button className="quiet" onClick={() => setMode('fail')}>
             Mark failed
           </button>
@@ -331,7 +331,7 @@ function BatchTasks({ batchId }: { batchId: string }) {
           )
         })}
       </ul>
-      <p className="note">Made automatically from the variety's growing days. Dates move when you transplant or adjust the harvest.</p>
+      <p className="note">Made automatically from the variety's growing days. Dates move when you transplant or adjust the ready-to-sell date.</p>
     </Section>
   )
 }
@@ -343,7 +343,7 @@ function HarvestList({ batch }: { batch: Batch }) {
   const sold = harvests.reduce((s, h) => s + h.gradeA + h.gradeB, 0)
   const rej = harvests.reduce((s, h) => s + h.rejected, 0)
   return (
-    <Section title="Harvests">
+    <Section title="Heads sold or cut">
       <p>
         <strong>{sold}</strong> sellable heads, {rej} rejected · yield {Math.round((sold / batch.plants) * 100)}% of{' '}
         {batch.plants} plants
@@ -370,7 +370,7 @@ function HarvestList({ batch }: { batch: Batch }) {
                 className="quiet push-right"
                 onClick={async () => {
                   const ok = await undoHarvest(h)
-                  setError(ok ? '' : 'This harvest came from delivering an order, so it can’t be undone here.')
+                  setError(ok ? '' : 'These heads went with a delivered order, so it can’t be undone here.')
                 }}
               >
                 Undo
@@ -418,7 +418,7 @@ function AdjustHarvestForm({ batch, onDone }: { batch: Batch; onDone: () => void
   }
   return (
     <form className="card form" onSubmit={save}>
-      <Field label="Expected harvest date" hint="Leave empty to use the variety's days.">
+      <Field label="Ready to sell on" hint="Leave empty to use the variety's days.">
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       </Field>
       <div className="buttons">

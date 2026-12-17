@@ -84,9 +84,9 @@ export function Home() {
       }
       if (b.stage === 'transplanted') {
         const d = expectedHarvest(b, v)
-        return d <= weekAhead ? [{ b, v, what: 'Harvest', date: d }] : []
+        return d <= weekAhead ? [{ b, v, what: 'Ready to sell', date: d }] : []
       }
-      return [{ b, v, what: 'Harvesting now', date: today }]
+      return [{ b, v, what: 'Selling now', date: today }]
     })
     .sort((x, y) => x.date.localeCompare(y.date))
 
@@ -130,7 +130,7 @@ export function Home() {
         </button>
         <Link to="/ready">
           <strong>{readyNow}</strong>
-          <small>ready to harvest</small>
+          <small>ready to sell</small>
         </Link>
       </div>
       <SyncLine />
@@ -202,7 +202,7 @@ export function Home() {
         </Section>
       </div>
 
-      <Section title="Ready to harvest" action={<Link to="/ready">Open</Link>}>
+      <Section title="Ready to sell" action={<Link to="/ready">Open</Link>}>
         {ready.length === 0 ? (
           <Empty>Nothing growing in the system.</Empty>
         ) : (
@@ -226,7 +226,7 @@ export function Home() {
       </Section>
 
       <Section title="Coming up this week">
-        {coming.length === 0 && <Empty>Nothing to transplant or harvest in the next 7 days.</Empty>}
+        {coming.length === 0 && <Empty>Nothing to transplant or ready to sell in the next 7 days.</Empty>}
         <ul className="list">
           {coming.map(({ b, v, what, date }) => (
             <li key={`${b.id}-${what}`}>

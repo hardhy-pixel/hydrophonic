@@ -60,16 +60,17 @@ export function expectedHarvest(b: Batch, v: Variety): string {
   return b.expectedHarvestOverride ?? addDays(b.transplantDate ?? expectedTransplant(b, v), v.daysToHarvest)
 }
 
-export type StageLabel = 'Sown' | 'Growing' | 'Ready' | 'Harvesting' | 'Finished' | 'Failed'
+export type StageLabel = 'Sown' | 'Growing' | 'Ready to sell' | 'Selling' | 'Finished' | 'Failed'
 
+/** A fully grown crop is "Ready to sell"; once the first heads have gone it is "Selling". */
 export function stageLabel(b: Batch, v: Variety, today = todayISO()): StageLabel {
   switch (b.stage) {
     case 'sown':
       return 'Sown'
     case 'transplanted':
-      return expectedHarvest(b, v) <= today ? 'Ready' : 'Growing'
+      return expectedHarvest(b, v) <= today ? 'Ready to sell' : 'Growing'
     case 'harvesting':
-      return 'Harvesting'
+      return 'Selling'
     case 'finished':
       return 'Finished'
     case 'failed':

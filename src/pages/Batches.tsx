@@ -76,7 +76,7 @@ export function Batches() {
                     {b.stage === 'sown'
                       ? `Transplant ${relativeDays(expectedTransplant(b, v), today)} · `
                       : ''}
-                    {!isClosed(b) && `Harvest ${relativeDays(harvest, today)} (${formatDate(harvest)})`}
+                    {!isClosed(b) && `Ready to sell ${relativeDays(harvest, today)} (${formatDate(harvest)})`}
                   </small>
                 </span>
               </Link>

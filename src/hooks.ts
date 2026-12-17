@@ -14,8 +14,8 @@ export function useNow(intervalMs = 60_000): Date {
 export const STAGE_TONE: Record<string, Tone> = {
   Sown: 'info',
   Growing: 'muted',
-  Ready: 'ok',
-  Harvesting: 'ok',
+  'Ready to sell': 'ok',
+  Selling: 'ok',
   Finished: 'muted',
   Failed: 'bad',
 }

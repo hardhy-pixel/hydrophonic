@@ -87,7 +87,7 @@ function VarietyForm({ initial, onDone }: { initial?: Variety; onDone: () => voi
     const daysToHarvest = parseNum(toHarvest)
     if (!name.trim()) return setError('Enter a name.')
     if (daysToTransplant === undefined || daysToTransplant < 0) return setError('Enter days to transplant (0 or more).')
-    if (daysToHarvest === undefined || daysToHarvest <= 0) return setError('Enter days to harvest (more than 0).')
+    if (daysToHarvest === undefined || daysToHarvest <= 0) return setError('Enter days until ready to sell (more than 0).')
     const data = {
       name: name.trim(),
       type,
@@ -119,7 +119,7 @@ function VarietyForm({ initial, onDone }: { initial?: Variety; onDone: () => voi
         <Field label="Days sow → transplant">
           <input inputMode="numeric" value={toTransplant} onChange={(e) => setToTransplant(e.target.value)} />
         </Field>
-        <Field label="Days transplant → harvest">
+        <Field label="Days transplant → ready to sell">
           <input inputMode="numeric" value={toHarvest} onChange={(e) => setToHarvest(e.target.value)} />
         </Field>
       </div>

@@ -21,13 +21,13 @@ export function Ready() {
   return (
     <div className="page">
       <div className="section-head">
-        <h1>Ready to harvest</h1>
+        <h1>Ready to sell</h1>
         <Link className="button primary" to="/orders/new">
           + New order
         </Link>
       </div>
       <p className="lead">
-        {readyNow} plants ready in the system now, {thisWeek} more this week. Marking an order delivered cuts its
+        {readyNow} plants ready to sell now, {thisWeek} more this week. Marking an order delivered cuts its
         heads from the ready batches first.
       </p>
       {lines.length === 0 && (
@@ -57,7 +57,7 @@ export function Ready() {
                       <strong>
                         {left} plants{batch.no ? ` · #${batch.no}` : ''}
                       </strong>{' '}
-                      {ready ? <Badge tone="ok">Ready</Badge> : <Badge tone="muted">Growing</Badge>}
+                      {ready ? <Badge tone="ok">Ready to sell</Badge> : <Badge tone="muted">Growing</Badge>}
                       <small>
                         {sysName(batch.systemId) ?? 'System'} ·{' '}
                         {ready

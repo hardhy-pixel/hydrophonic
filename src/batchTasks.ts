@@ -53,9 +53,9 @@ export function batchSchedule(b: Batch, v: Variety): BatchStep[] {
     steps.push({ step: 'midway', stage: 'transplanted', date: addDays(transplant, Math.round(v.daysToHarvest / 2)), title: `Mid-grow check of ${name}: tipburn, pests, spacing` })
   }
   if (v.daysToHarvest >= 7) {
-    steps.push({ step: 'harvest-prep', stage: 'transplanted', date: addDays(harvest, -2), title: `Plan the harvest of ${name}: match orders, get boxes and bags ready` })
+    steps.push({ step: 'harvest-prep', stage: 'transplanted', date: addDays(harvest, -2), title: `${name} ready to sell in 2 days: match orders, get boxes and bags ready` })
   }
-  steps.push({ step: 'harvest', stage: 'transplanted', date: harvest, title: `Harvest ${name}`, milestone: true })
+  steps.push({ step: 'harvest', stage: 'transplanted', date: harvest, title: `Ready to sell: ${name}`, milestone: true })
   return steps
 }
 
@@ -99,6 +99,9 @@ export async function syncBatchTasks(batchId: string, { createOnly = false } = {
         await db.tasks.add({ id, title: s.title, due, kind: 'batch', batchId, updatedAt: 1 })
       } else if (!task.doneAt && !createOnly && (task.due !== due || task.title !== s.title)) {
         await db.tasks.update(id, { due, title: s.title })
+      } else if (!task.doneAt && createOnly && task.title !== s.title) {
+        // Wording changed in a new app version: every device writes the same title, so this is safe at start-up.
+        await db.tasks.update(id, { title: s.title })
       }
     }
   })
