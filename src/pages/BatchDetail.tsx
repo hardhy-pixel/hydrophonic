@@ -18,7 +18,7 @@ import {
 } from '../logic'
 import { Badge, Empty, ErrorText, Field, Section } from '../ui'
 import { STAGE_TONE, useNow } from '../hooks'
-import { logHarvest, undoHarvest } from '../stock'
+import { logHarvest, plantsIn, plantsLeft, undoHarvest } from '../harvest'
 
 const OBS_TYPES: { value: ObservationType; label: string }[] = [
   { value: 'note', label: 'Note' },
@@ -287,7 +287,9 @@ function HarvestForm({ batch, onDone }: { batch: Batch; onDone: () => void }) {
         <input type="checkbox" checked={finish} onChange={(e) => setFinish(e.target.checked)} />
         Last cut: finish this batch and free its plant sites
       </label>
-      <p className="note">Grade A and B heads go into stock.</p>
+      <p className="note">
+        For heads sold or thrown away outside an order. Delivering an order logs its harvest by itself.
+      </p>
       <ErrorText>{error}</ErrorText>
       <div className="buttons">
         <button type="submit" className="primary">
@@ -345,6 +347,8 @@ function HarvestList({ batch }: { batch: Batch }) {
       <p>
         <strong>{sold}</strong> sellable heads, {rej} rejected · yield {Math.round((sold / batch.plants) * 100)}% of{' '}
         {batch.plants} plants
+        {(batch.stage === 'transplanted' || batch.stage === 'harvesting') &&
+          ` · ${plantsLeft(batch, harvests)} of ${plantsIn(batch)} still in the system`}
       </p>
       <ErrorText>{error}</ErrorText>
       <ul className="list">
@@ -357,15 +361,21 @@ function HarvestList({ batch }: { batch: Batch }) {
                 {h.rejectReason && ` (${h.rejectReason})`}
               </small>
             </span>
-            <button
-              className="quiet push-right"
-              onClick={async () => {
-                const ok = await undoHarvest(h)
-                setError(ok ? '' : 'Some of these heads have already left stock, so this harvest can no longer be undone.')
-              }}
-            >
-              Undo
-            </button>
+            {h.orderId ? (
+              <Link className="push-right" to={`/orders/${h.orderId}`}>
+                Sold with order
+              </Link>
+            ) : (
+              <button
+                className="quiet push-right"
+                onClick={async () => {
+                  const ok = await undoHarvest(h)
+                  setError(ok ? '' : 'This harvest came from delivering an order, so it can’t be undone here.')
+                }}
+              >
+                Undo
+              </button>
+            )}
           </li>
         ))}
       </ul>

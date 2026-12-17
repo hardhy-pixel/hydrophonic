@@ -112,9 +112,10 @@ export interface Harvest extends SyncFields {
   gradeB: number
   rejected: number // heads wasted at harvest
   rejectReason?: string
+  orderId?: Id // set when the heads were cut by delivering this order
 }
 
-/** Heads of one variety and grade from one harvest; sold or discarded oldest first. */
+/** Old stock records. LeafLog no longer keeps stock (lettuce is sold straight from the system); kept so old data still syncs. */
 export interface StockLot extends SyncFields {
   id?: Id
   varietyId: Id

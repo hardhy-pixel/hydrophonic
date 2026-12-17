@@ -159,8 +159,12 @@ export function Report() {
               <dd>
                 {r.rejected} heads{wasteBase > 0 && ` (${Math.round((r.rejected / wasteBase) * 100)}%)`}
               </dd>
-              <dt>Spoiled in stock</dt>
-              <dd>{r.spoiled} heads</dd>
+              {r.spoiled > 0 && (
+                <>
+                  <dt>Spoiled in stock (old records)</dt>
+                  <dd>{r.spoiled} heads</dd>
+                </>
+              )}
             </dl>
           </Section>
         </>

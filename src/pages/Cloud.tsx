@@ -26,7 +26,7 @@ const ROLE_HELP: Record<Role, string> = {
     'As super admin you see everything and decide who has access: add people, change their role, or remove them.',
   owner: 'As an owner you see everything, money included. The super admin manages who has access.',
   helper:
-    'As a helper you can log batches, readings, harvests, stock, tasks and deliveries. Money (payments, expenses, reports) is only visible to owners and the super admin.',
+    'As a helper you can log batches, readings, harvests, tasks and deliveries. Money (payments, expenses, reports) is only visible to owners and the super admin.',
 }
 import { Badge, Empty, ErrorText, Field, Section } from '../ui'
 

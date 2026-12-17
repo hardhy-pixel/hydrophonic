@@ -1,6 +1,7 @@
-import { db, nextNo, type Customer, type Grade, type Order, type OrderItem, type Payment } from './db'
-import { addDays, expectedHarvest } from './logic'
-import { removeStock } from './stock'
+import { db, nextNo, type Customer, type Order, type Payment } from './db'
+import { syncBatchTasks } from './batchTasks'
+import { batchesInSystem, harvestForOrder } from './harvest'
+import { addDays } from './logic'
 
 export const round2 = (n: number) => Math.round(n * 100) / 100
 
@@ -79,41 +80,19 @@ export async function allAccounts(): Promise<Map<string, Account>> {
 
 // ---------------- Delivery ----------------
 
-/** Merges lines of the same variety and grade, so stock is checked once per kind. */
-function combine(items: OrderItem[]): { varietyId: string; grade: Grade; qty: number }[] {
-  const map = new Map<string, { varietyId: string; grade: Grade; qty: number }>()
-  for (const i of items) {
-    const key = `${i.varietyId}-${i.grade}`
-    const cur = map.get(key) ?? { varietyId: i.varietyId, grade: i.grade, qty: 0 }
-    cur.qty += i.qty
-    map.set(key, cur)
-  }
-  return [...map.values()]
-}
-
 /**
- * Marks an order delivered and takes its heads out of stock (oldest first).
- * All or nothing: if any line is short, nothing changes and the error says which.
+ * Marks an order delivered and cuts its heads from the system (ready batches first),
+ * logging a harvest on each batch used. All or nothing: if a variety is short, nothing changes.
  */
 export async function deliverOrder(order: Order, varietyName: (id: string) => string): Promise<void> {
-  await db.transaction('rw', db.orders, db.stockLots, db.stockMoves, async () => {
+  const touched = await db.transaction('rw', db.orders, db.harvests, db.batches, db.varieties, async () => {
     const fresh = await db.orders.get(order.id!)
     if (!fresh || !isOpen(fresh)) throw new Error('This order is no longer open.')
-    const lines = combine(fresh.items)
-    // Check every line before touching stock, so the message names exactly what is short.
-    const lots = await db.stockLots.toArray()
-    const short = lines.flatMap((line) => {
-      const have = lots
-        .filter((l) => l.varietyId === line.varietyId && l.grade === line.grade)
-        .reduce((s, l) => s + l.qtyLeft, 0)
-      return have < line.qty ? [`${varietyName(line.varietyId)} ${line.grade}: needs ${line.qty}, stock has ${have}`] : []
-    })
-    if (short.length) throw new Error(`Not enough stock. ${short.join('; ')}. Log a harvest first.`)
-    for (const line of lines) {
-      await removeStock(line.varietyId, line.grade, line.qty, 'sold', `Order #${fresh.no ?? ''}`)
-    }
+    const batchIds = await harvestForOrder(fresh, varietyName)
     await db.orders.update(fresh.id!, { status: 'delivered', deliveredAt: new Date().toISOString() })
+    return batchIds
   })
+  for (const id of touched) await syncBatchTasks(id)
 }
 
 // ---------------- Standing orders ----------------
@@ -170,34 +149,32 @@ export async function ensureStandingOrders(today: string): Promise<number> {
 export interface SupplyLine {
   varietyId: string
   needed: number // heads in open orders due within 7 days
-  inStock: number
-  coming: number // estimated heads from batches due for harvest within 7 days
-  short: number // needed minus stock minus coming, if positive
+  readyNow: number // plants in the system that are ready today
+  coming: number // plants in batches that become ready within 7 days
+  short: number // needed minus ready minus coming, if positive
 }
 
-/** Compares the next 7 days of open orders with stock and batches about to be ready. */
+/** Compares the next 7 days of open orders with what is ready, or about to be, in the system. */
 export async function supplyCheck(today: string): Promise<SupplyLine[]> {
   const until = addDays(today, 7)
-  const [orders, lots, batches, varieties] = await Promise.all([
+  const [orders, inSystem] = await Promise.all([
     db.orders.where('deliveryDate').belowOrEqual(until).toArray(),
-    db.stockLots.toArray(),
-    db.batches.where('stage').equals('transplanted').toArray(),
-    db.varieties.toArray(),
+    batchesInSystem(),
   ])
   const line = new Map<string, SupplyLine>()
   const get = (id: string) => {
     let l = line.get(id)
-    if (!l) line.set(id, (l = { varietyId: id, needed: 0, inStock: 0, coming: 0, short: 0 }))
+    if (!l) line.set(id, (l = { varietyId: id, needed: 0, readyNow: 0, coming: 0, short: 0 }))
     return l
   }
   for (const o of orders.filter(isOpen)) for (const i of o.items) get(i.varietyId).needed += i.qty
   if (line.size === 0) return []
-  for (const lot of lots) if (line.has(lot.varietyId)) get(lot.varietyId).inStock += lot.qtyLeft
-  for (const b of batches) {
-    const v = varieties.find((x) => x.id === b.varietyId)
-    if (v && line.has(v.id!) && expectedHarvest(b, v) <= until) get(v.id!).coming += b.plantSitesUsed ?? b.plants
+  for (const b of inSystem) {
+    if (!line.has(b.variety.id!)) continue
+    if (b.readyDate <= today) get(b.variety.id!).readyNow += b.left
+    else if (b.readyDate <= until) get(b.variety.id!).coming += b.left
   }
-  for (const l of line.values()) l.short = Math.max(0, l.needed - l.inStock - l.coming)
+  for (const l of line.values()) l.short = Math.max(0, l.needed - l.readyNow - l.coming)
   return [...line.values()]
 }
 

@@ -66,7 +66,7 @@ export function Orders() {
                     {vName(s.varietyId)}: {s.needed} heads ordered
                   </strong>
                   <small>
-                    {s.inStock} in stock · about {s.coming} from batches ready this week
+                    {s.readyNow} ready in the system now · {s.coming} more ready this week
                   </small>
                   {s.short > 0 && <small className="bad-text">Short by about {s.short} heads</small>}
                 </span>

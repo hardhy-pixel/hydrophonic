@@ -131,7 +131,7 @@ export function OrderDetail() {
               <button onClick={() => db.orders.update(order.id!, { status: 'packed' })}>Mark packed</button>
             )}
             <button className="primary" onClick={deliver}>
-              Mark delivered (takes heads from stock)
+              Mark delivered (harvests from ready batches)
             </button>
             <Link className="button" to={`/orders/${order.id}/edit`}>
               Edit

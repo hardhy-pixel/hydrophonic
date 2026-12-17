@@ -19,7 +19,7 @@ import { useNow } from '../hooks'
 import { SyncLine } from '../SyncLine'
 import { useIsHelper, useSyncState } from '../sync'
 import { allAccounts, ensureStandingOrders, isOpen, money, orderHeads } from '../orders'
-import { SHELF_LIFE_DAYS, stockLines } from '../stock'
+import { batchesInSystem, readyByVariety } from '../harvest'
 import { Badge, Empty, ErrorText, Section } from '../ui'
 
 export function Home() {
@@ -32,7 +32,7 @@ export function Home() {
   const tasks = useLiveQuery(() => db.tasks.orderBy('due').filter((t) => !t.doneAt).toArray(), [])
   const batches = useLiveQuery(() => db.batches.toArray(), [])
   const varieties = useLiveQuery(() => db.varieties.toArray(), [])
-  const stock = useLiveQuery(() => stockLines(today), [today])
+  const inSystem = useLiveQuery(batchesInSystem, [])
   useEffect(() => {
     void ensureStandingOrders(today)
   }, [today])
@@ -43,7 +43,7 @@ export function Home() {
   )
   const customers = useLiveQuery(() => db.customers.toArray(), [])
   const accounts = useLiveQuery(allAccounts, [])
-  if (!statuses || !tasks || !batches || !varieties || !stock || !soonOrders || !customers || !accounts) return null
+  if (!statuses || !tasks || !batches || !varieties || !inSystem || !soonOrders || !customers || !accounts) return null
 
   const owedTotal = [...accounts.values()].reduce((s, a) => s + Math.max(0, a.owed), 0)
   const cName = (id: string) => customers.find((c) => c.id === id)?.name ?? '?'
@@ -95,7 +95,8 @@ export function Home() {
   const hour = now.getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
   const tanksOk = statuses.filter((s) => s.readToday && s.issues.length === 0).length
-  const heads = stock.reduce((sum, l) => sum + l.onHand, 0)
+  const ready = readyByVariety(inSystem, today)
+  const readyNow = ready.reduce((sum, l) => sum + l.readyNow, 0)
 
   return (
     <div className="page home">
@@ -127,9 +128,9 @@ export function Home() {
           <strong>{weekTasks.length}</strong>
           <small>tasks this week</small>
         </button>
-        <Link to="/stock">
-          <strong>{heads}</strong>
-          <small>heads in stock</small>
+        <Link to="/ready">
+          <strong>{readyNow}</strong>
+          <small>ready to harvest</small>
         </Link>
       </div>
       <SyncLine />
@@ -201,19 +202,21 @@ export function Home() {
         </Section>
       </div>
 
-      <Section title="Stock" action={<Link to="/stock">Open</Link>}>
-        {stock.length === 0 ? (
-          <Empty>No lettuce in stock.</Empty>
+      <Section title="Ready to harvest" action={<Link to="/ready">Open</Link>}>
+        {ready.length === 0 ? (
+          <Empty>Nothing growing in the system.</Empty>
         ) : (
           <ul className="list">
-            {stock.map((l) => (
-              <li key={`${l.varietyId}-${l.grade}`}>
-                <Link className={`row ${l.aged ? 'alert-warn' : ''}`} to="/stock">
+            {ready.map((l) => (
+              <li key={l.variety.id}>
+                <Link className="row" to="/ready">
                   <span>
                     <strong>
-                      {l.onHand} × {variety.get(l.varietyId)?.name ?? '?'} {l.grade}
+                      {l.readyNow} × {l.variety.name} ready
                     </strong>
-                    {l.aged > 0 && <small>{l.aged} older than {SHELF_LIFE_DAYS} days</small>}
+                    <small>
+                      {l.thisWeek} more this week{l.later > 0 && ` · ${l.later} later`}
+                    </small>
                   </span>
                 </Link>
               </li>

@@ -17,7 +17,7 @@ import { Orders } from './pages/Orders'
 import { ReservoirDetail } from './pages/ReservoirDetail'
 import { Reservoirs } from './pages/Reservoirs'
 import { Setup } from './pages/Setup'
-import { Stock } from './pages/Stock'
+import { Ready } from './pages/Ready'
 
 /** Money screens: hidden from helpers (the server doesn't send them money records either). */
 function OwnerOnly({ children }: { children: ReactNode }) {
@@ -51,7 +51,8 @@ export default function App() {
           <Route path="/batches/:id" element={<BatchDetail />} />
           <Route path="/reservoirs" element={<Reservoirs />} />
           <Route path="/reservoirs/:id" element={<ReservoirDetail />} />
-          <Route path="/stock" element={<Stock />} />
+          <Route path="/ready" element={<Ready />} />
+          <Route path="/stock" element={<Ready />} />
           <Route path="/orders" element={<Orders />} />
           <Route path="/orders/new" element={<OrderEdit />} />
           <Route path="/orders/:id" element={<OrderDetail />} />
@@ -77,7 +78,7 @@ export default function App() {
         </NavLink>
         <NavLink to="/batches">Batches</NavLink>
         <NavLink to="/reservoirs">Tanks</NavLink>
-        <NavLink to="/stock">Stock</NavLink>
+        <NavLink to="/ready">Ready</NavLink>
         <NavLink to="/orders">Orders</NavLink>
         <span className="nav-extra">
           <NavLink to="/customers">Customers</NavLink>
