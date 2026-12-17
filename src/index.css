@@ -862,6 +862,137 @@ button.link {
   text-align: center;
 }
 
+/* Notifications */
+.bell-wrap {
+  position: relative;
+}
+
+button.topbar-bell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  background: transparent;
+  color: var(--text);
+}
+
+button.topbar-bell.open {
+  background: var(--green-soft);
+  border-color: var(--green);
+}
+
+.topbar-count.calm {
+  background: var(--green);
+}
+
+.notif-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 380px;
+  max-height: 70vh;
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
+}
+
+.notif-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+
+.notif-head small,
+.notif small {
+  color: var(--muted);
+}
+
+.notif-empty {
+  margin: 0;
+  padding: 20px 16px;
+  color: var(--muted);
+}
+
+.notif-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+}
+
+.notif {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 10px;
+}
+
+.notif:hover {
+  background: var(--bg);
+}
+
+.topbar .notif a {
+  flex: 1;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 0;
+  padding: 10px;
+  font-weight: 400;
+  white-space: normal;
+}
+
+.notif a > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.notif-text {
+  font-weight: 600;
+}
+
+.notif-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
+.notif.bad .notif-dot {
+  background: var(--red);
+}
+
+.notif.warn .notif-dot {
+  background: var(--amber);
+}
+
+button.notif-done {
+  flex: none;
+  min-height: 36px;
+  padding: 0 10px;
+  margin-right: 4px;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 559px) {
+  .notif-panel {
+    position: fixed;
+    top: 64px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+}
+
 .topbar-action {
   padding: 0 18px;
   background: var(--green);
