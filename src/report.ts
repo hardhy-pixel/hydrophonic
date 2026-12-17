@@ -113,6 +113,48 @@ export async function monthReports(months: string[]): Promise<Map<string, MonthR
   return out
 }
 
+export interface AllTime {
+  since?: string // first month with any sale, payment or expense
+  sales: number
+  expenses: number
+  equipment: number
+  received: number
+  profit: number // negative = loss
+  headsSold: number
+}
+
+/** Totals since the farm started recording: sales, expenses and profit or loss. */
+export async function allTimeTotals(): Promise<AllTime> {
+  const [orders, payments, expenses] = await Promise.all([
+    db.orders.where('status').equals('delivered').toArray(),
+    db.payments.toArray(),
+    db.expenses.toArray(),
+  ])
+  const r: AllTime = { sales: 0, expenses: 0, equipment: 0, received: 0, profit: 0, headsSold: 0 }
+  const dates: string[] = []
+  for (const o of orders) {
+    r.sales += orderTotal(o)
+    r.headsSold += orderHeads(o)
+    dates.push(o.deliveryDate)
+  }
+  for (const p of payments) {
+    r.received += p.amount
+    dates.push(p.date)
+  }
+  for (const e of expenses) {
+    r.expenses += e.amount
+    if (e.category === 'equipment') r.equipment += e.amount
+    dates.push(e.date)
+  }
+  r.sales = round2(r.sales)
+  r.expenses = round2(r.expenses)
+  r.equipment = round2(r.equipment)
+  r.received = round2(r.received)
+  r.profit = round2(r.sales - r.expenses)
+  if (dates.length) r.since = monthOf(dates.sort()[0])
+  return r
+}
+
 /** CSV for one month: delivered orders, payments and expenses, ready for a spreadsheet. */
 export async function monthCsv(month: string): Promise<string> {
   const [orders, payments, expenses, customers, varieties] = await Promise.all([

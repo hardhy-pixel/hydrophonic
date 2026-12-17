@@ -1251,3 +1251,29 @@ a.button.whatsapp::before {
 .chart-dot.bad {
   fill: var(--red);
 }
+
+/* Report: all-time profit or loss */
+.alltime {
+  border-left: 4px solid var(--green);
+}
+
+.alltime.loss {
+  border-left-color: var(--red);
+}
+
+.alltime-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+
+.alltime-head small {
+  color: var(--muted);
+}
+
+.alltime-head strong {
+  font-size: 1.5rem;
+}

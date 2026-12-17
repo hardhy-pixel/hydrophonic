@@ -6,7 +6,7 @@ import { useNow } from '../hooks'
 import { categoryLabel, CUSTOMER_TYPES } from '../labels'
 import { toISODate } from '../logic'
 import { allAccounts, money } from '../orders'
-import { addMonths, monthCsv, monthLabel, monthOf, monthReports } from '../report'
+import { addMonths, allTimeTotals, monthCsv, monthLabel, monthOf, monthReports, type AllTime } from '../report'
 import { Empty, Section } from '../ui'
 
 const HISTORY_MONTHS = 6
@@ -18,6 +18,7 @@ export function Report() {
   const loaded = useLiveQuery(async () => ({ month, reports: await monthReports(months) }), [month])
   const customers = useLiveQuery(() => db.customers.toArray(), [])
   const accounts = useLiveQuery(allAccounts, [])
+  const allTime = useLiveQuery(allTimeTotals, [])
   // While a new month loads, useLiveQuery still holds the previous result: wait for the right one.
   if (!loaded || loaded.month !== month || !customers || !accounts) return null
   const reports = loaded.reports
@@ -51,6 +52,8 @@ export function Report() {
           Expenses
         </Link>
       </div>
+
+      {allTime && <AllTimeCard t={allTime} />}
 
       <div className="month-nav">
         <button aria-label="Previous month" onClick={() => setMonth(addMonths(month, -1))}>
@@ -212,5 +215,40 @@ export function Report() {
         <button onClick={download}>Download {monthLabel(month, 'short')} as CSV</button>
       </div>
     </div>
+  )
+}
+
+/** Profit or loss since the first record, so the owner sees whether the farm has paid for itself. */
+function AllTimeCard({ t }: { t: AllTime }) {
+  if (!t.since) return null
+  const loss = t.profit < 0
+  return (
+    <section className={`card alltime ${loss ? 'loss' : 'gain'}`}>
+      <div className="alltime-head">
+        <small>All time · since {monthLabel(t.since)}</small>
+        <strong className={loss ? 'bad-text' : 'ok-text'}>
+          {loss ? 'Loss ' : 'Profit '}
+          {money(Math.abs(t.profit))}
+        </strong>
+      </div>
+      <dl className="facts">
+        <dt>Sales</dt>
+        <dd>
+          {money(t.sales)} ({t.headsSold} heads)
+        </dd>
+        <dt>Expenses</dt>
+        <dd>{money(t.expenses)}</dd>
+        <dt>Cash received</dt>
+        <dd>{money(t.received)}</dd>
+      </dl>
+      {loss && t.equipment > 0 && (
+        <p className="note">
+          Expenses include {money(t.equipment)} of equipment, which is paid once.
+          {t.profit + t.equipment >= 0
+            ? ` Without it you would be ${money(t.profit + t.equipment)} in profit.`
+            : ` Without it the loss would be ${money(-(t.profit + t.equipment))}.`}
+        </p>
+      )}
+    </section>
   )
 }
