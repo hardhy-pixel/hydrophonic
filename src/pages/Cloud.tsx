@@ -14,9 +14,20 @@ import {
   useSession,
   useSyncState,
   type FarmChoice,
+  displayName,
+  ROLE_LABEL,
+  setMyName,
   type FarmLink,
   type Role,
 } from '../sync'
+
+const ROLE_HELP: Record<Role, string> = {
+  super_admin:
+    'As super admin you see everything and decide who has access: add people, change their role, or remove them.',
+  owner: 'As an owner you see everything, money included. The super admin manages who has access.',
+  helper:
+    'As a helper you can log batches, readings, harvests, stock, tasks and deliveries. Money (payments, expenses, reports) is only visible to owners and the super admin.',
+}
 import { Badge, Empty, ErrorText, Field, Section } from '../ui'
 
 export function Cloud() {
@@ -28,7 +39,7 @@ export function Cloud() {
       <p>
         <Link to="/setup">← Setup</Link>
       </p>
-      <h1>Cloud sync and helpers</h1>
+      <h1>Cloud sync and access</h1>
       {!cloudConfigured ? (
         <Empty>This copy of LeafLog has no cloud settings, so it works on this device only.</Empty>
       ) : session === undefined ? null : !session ? (
@@ -54,6 +65,7 @@ export function Cloud() {
 
 function SignInForm() {
   const [mode, setMode] = useState<'in' | 'up'>('in')
+  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -64,6 +76,7 @@ function SignInForm() {
     e.preventDefault()
     setError('')
     setInfo('')
+    if (mode === 'up' && !name.trim()) return setError('Enter your name.')
     if (!email.includes('@')) return setError('Enter your email address.')
     if (password.length < 8) return setError('Use a password of at least 8 characters.')
     setBusy(true)
@@ -72,7 +85,7 @@ function SignInForm() {
         const { data, error } = await supabase!.auth.signUp({
           email: email.trim(),
           password,
-          options: { emailRedirectTo: location.origin + location.pathname },
+          options: { emailRedirectTo: location.origin + location.pathname, data: { name: name.trim() } },
         })
         if (error) throw error
         if (!data.session)
@@ -102,6 +115,11 @@ function SignInForm() {
           Create account
         </button>
       </div>
+      {mode === 'up' && (
+        <Field label="Your name" hint="Shown at the top of the app and to your team">
+          <input autoComplete="name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+      )}
       <Field label="Email">
         <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       </Field>
@@ -188,7 +206,7 @@ function ChooseFarm({ session }: { session: Session }) {
             {farms.map((f) => (
               <li key={f.farm_id} className="row static">
                 <span>
-                  <strong>{f.name}</strong> <Badge tone="info">{f.role}</Badge>
+                  <strong>{f.name}</strong> <Badge tone="info">{ROLE_LABEL[f.role]}</Badge>
                   {confirmJoin === f.farm_id && localCount > 0 && (
                     <small className="bad-text">
                       The {localCount} records on this device will be replaced by the farm's records.
@@ -264,9 +282,11 @@ function Linked({ link, session }: { link: FarmLink; session: Session }) {
     <>
       <div className="card">
         <p>
-          <strong>{link.farmName}</strong> <Badge tone="info">{link.role}</Badge>
+          <strong>{link.farmName}</strong> <Badge tone="info">{ROLE_LABEL[link.role]}</Badge>
         </p>
-        <p className="note">Signed in as {session.user.email}</p>
+        <p className="note">
+          Signed in as {displayName(session)} ({session.user.email})
+        </p>
         <p>
           <strong className={sync.status === 'error' ? 'bad-text' : sync.status === 'idle' ? 'ok-text' : ''}>
             {statusText[sync.status] ?? sync.status}
@@ -284,14 +304,11 @@ function Linked({ link, session }: { link: FarmLink; session: Session }) {
         </div>
       </div>
 
-      {link.role === 'owner' && <People farmId={link.farmId} myId={session.user.id} />}
+      <YourName session={session} />
 
-      {link.role === 'helper' && (
-        <p className="note">
-          As a helper you can log batches, readings, harvests, stock, tasks and deliveries. Money (payments, expenses,
-          reports) is only visible to owners.
-        </p>
-      )}
+      <People farmId={link.farmId} myId={session.user.id} canManage={link.role === 'super_admin'} />
+
+      <p className="note">{ROLE_HELP[link.role]}</p>
 
       <Section title="This device">
         {!confirmDisconnect ? (
@@ -317,9 +334,58 @@ function Linked({ link, session }: { link: FarmLink; session: Session }) {
   )
 }
 
+function YourName({ session }: { session: Session }) {
+  const current = (session.user.user_metadata as { name?: string }).name ?? ''
+  const [name, setName] = useState(current)
+  const [error, setError] = useState('')
+  const [saved, setSaved] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    if (!name.trim()) return setError('Enter your name.')
+    setBusy(true)
+    setError('')
+    try {
+      await setMyName(name)
+      setSaved(true)
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Section title="Your name">
+      <form className="card form" onSubmit={save}>
+        <Field label="Name" hint="Shown at the top of the app and to your team">
+          <input
+            autoComplete="name"
+            maxLength={60}
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value)
+              setSaved(false)
+            }}
+          />
+        </Field>
+        <ErrorText>{error}</ErrorText>
+        {saved && <p className="ok-text">Saved.</p>}
+        <div className="buttons">
+          <button type="submit" className="primary" disabled={busy || name.trim() === current.trim()}>
+            Save name
+          </button>
+        </div>
+      </form>
+    </Section>
+  )
+}
+
 interface Member {
   user_id: string
   email: string
+  name: string | null
   role: Role
 }
 interface Invite {
@@ -327,7 +393,25 @@ interface Invite {
   role: Role
 }
 
-function People({ farmId, myId }: { farmId: string; myId: string }) {
+const ROLE_OPTIONS: { value: Role; label: string }[] = [
+  { value: 'helper', label: 'Helper (no money)' },
+  { value: 'owner', label: 'Owner (everything)' },
+  { value: 'super_admin', label: 'Super admin (everything + access)' },
+]
+
+async function fetchPeople(farmId: string, canManage: boolean) {
+  const [m, i] = await Promise.all([
+    supabase!.from('farm_members').select('user_id,email,name,role').eq('farm_id', farmId).order('joined_at'),
+    canManage
+      ? supabase!.from('farm_invites').select('email,role').eq('farm_id', farmId).order('created_at')
+      : Promise.resolve({ data: [], error: null }),
+  ])
+  if (m.error || i.error) throw new Error((m.error ?? i.error)!.message)
+  return { members: (m.data ?? []) as Member[], invites: (i.data ?? []) as Invite[] }
+}
+
+/** Everyone sees who is on the farm; only the super admin can change it. */
+function People({ farmId, myId, canManage }: { farmId: string; myId: string; canManage: boolean }) {
   const [members, setMembers] = useState<Member[]>([])
   const [invites, setInvites] = useState<Invite[]>([])
   const [email, setEmail] = useState('')
@@ -336,35 +420,33 @@ function People({ farmId, myId }: { farmId: string; myId: string }) {
   const [confirmRemove, setConfirmRemove] = useState<string>()
 
   const load = useCallback(async () => {
-    const [m, i] = await Promise.all([
-      supabase!.from('farm_members').select('user_id,email,role').eq('farm_id', farmId).order('joined_at'),
-      supabase!.from('farm_invites').select('email,role').eq('farm_id', farmId).order('created_at'),
-    ])
-    if (m.error || i.error) return setError((m.error ?? i.error)!.message)
-    setMembers((m.data ?? []) as Member[])
-    setInvites((i.data ?? []) as Invite[])
-  }, [farmId])
+    try {
+      const p = await fetchPeople(farmId, canManage)
+      setMembers(p.members)
+      setInvites(p.invites)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }, [farmId, canManage])
 
   useEffect(() => {
     let live = true
-    void Promise.all([
-      supabase!.from('farm_members').select('user_id,email,role').eq('farm_id', farmId).order('joined_at'),
-      supabase!.from('farm_invites').select('email,role').eq('farm_id', farmId).order('created_at'),
-    ]).then(([m, i]) => {
-      if (!live) return
-      if (m.error || i.error) return setError((m.error ?? i.error)!.message)
-      setMembers((m.data ?? []) as Member[])
-      setInvites((i.data ?? []) as Invite[])
-    })
+    fetchPeople(farmId, canManage)
+      .then((p) => {
+        if (!live) return
+        setMembers(p.members)
+        setInvites(p.invites)
+      })
+      .catch((e: Error) => live && setError(e.message))
     return () => {
       live = false
     }
-  }, [farmId])
+  }, [farmId, canManage])
 
   async function invite(e: FormEvent) {
     e.preventDefault()
     const em = email.trim().toLowerCase()
-    if (!em.includes('@')) return setError('Enter the helper’s email address.')
+    if (!em.includes('@')) return setError('Enter their email address.')
     const { error } = await supabase!.from('farm_invites').insert({ farm_id: farmId, email: em, role })
     if (error) return setError(error.code === '23505' ? 'That email is already invited.' : error.message)
     setEmail('')
@@ -372,18 +454,48 @@ function People({ farmId, myId }: { farmId: string; myId: string }) {
     await load()
   }
 
+  async function changeRole(userId: string, next: Role) {
+    setError('')
+    const { error } = await supabase!.rpc('set_member_role', { p_farm: farmId, p_user: userId, p_role: next })
+    if (error) setError(error.message)
+    await load()
+    if (userId === myId) await syncNow() // picks up my own new role
+  }
+
+  const admins = members.filter((m) => m.role === 'super_admin').length
+
   return (
-    <Section title="People">
+    <Section title={canManage ? 'Manage access' : 'People on this farm'}>
       <ul className="list">
         {members.map((m) => (
-          <li key={m.user_id} className="row static">
-            <span>
-              <strong>{m.email}</strong> <Badge tone="info">{m.role}</Badge>
-              {m.user_id === myId && <small>You</small>}
+          <li key={m.user_id} className="row static person">
+            <span className="avatar" aria-hidden="true">
+              {(m.name || m.email).charAt(0).toUpperCase()}
             </span>
-            {m.user_id !== myId && (
-              <span className="push-right">
-                {confirmRemove === m.user_id ? (
+            <span>
+              <strong>{m.name || m.email.split('@')[0]}</strong>
+              {m.user_id === myId && <Badge tone="ok">You</Badge>}
+              <small>{m.email}</small>
+            </span>
+            <span className="push-right person-actions">
+              {canManage && !(m.user_id === myId && m.role === 'super_admin' && admins === 1) ? (
+                <select
+                  aria-label={`Role for ${m.name || m.email}`}
+                  value={m.role}
+                  onChange={(e) => void changeRole(m.user_id, e.target.value as Role)}
+                >
+                  {ROLE_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {ROLE_LABEL[o.value]}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <Badge tone={m.role === 'super_admin' ? 'ok' : 'info'}>{ROLE_LABEL[m.role]}</Badge>
+              )}
+              {canManage &&
+                m.user_id !== myId &&
+                (confirmRemove === m.user_id ? (
                   <button
                     className="danger"
                     onClick={async () => {
@@ -393,6 +505,7 @@ function People({ farmId, myId }: { farmId: string; myId: string }) {
                         .eq('farm_id', farmId)
                         .eq('user_id', m.user_id)
                       if (error) setError(error.message)
+                      setConfirmRemove(undefined)
                       await load()
                     }}
                   >
@@ -402,15 +515,14 @@ function People({ farmId, myId }: { farmId: string; myId: string }) {
                   <button className="quiet" onClick={() => setConfirmRemove(m.user_id)}>
                     Remove…
                   </button>
-                )}
-              </span>
-            )}
+                ))}
+            </span>
           </li>
         ))}
         {invites.map((i) => (
           <li key={i.email} className="row static">
             <span>
-              <strong>{i.email}</strong> <Badge tone="warn">invited</Badge> <Badge>{i.role}</Badge>
+              <strong>{i.email}</strong> <Badge tone="warn">invited</Badge> <Badge>{ROLE_LABEL[i.role]}</Badge>
               <small>Joins when they sign in to LeafLog with this email.</small>
             </span>
             <span className="push-right">
@@ -432,25 +544,35 @@ function People({ farmId, myId }: { farmId: string; myId: string }) {
           </li>
         ))}
       </ul>
-      <form className="card form" onSubmit={invite}>
-        <div className="grid2">
-          <Field label="Add someone by email">
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          </Field>
-          <Field label="As">
-            <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
-              <option value="helper">Helper (no money)</option>
-              <option value="owner">Owner (everything)</option>
-            </select>
-          </Field>
-        </div>
+      {canManage && admins === 1 && (
+        <p className="note">You're the only super admin. Make someone else super admin before changing your own role.</p>
+      )}
+      {canManage ? (
+        <form className="card form" onSubmit={invite}>
+          <div className="grid2">
+            <Field label="Add someone by email">
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </Field>
+            <Field label="As">
+              <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+                {ROLE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <ErrorText>{error}</ErrorText>
+          <div className="buttons">
+            <button type="submit" className="primary">
+              Invite
+            </button>
+          </div>
+        </form>
+      ) : (
         <ErrorText>{error}</ErrorText>
-        <div className="buttons">
-          <button type="submit" className="primary">
-            Invite
-          </button>
-        </div>
-      </form>
+      )}
     </Section>
   )
 }

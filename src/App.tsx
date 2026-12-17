@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import { HashRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { ErrorBoundary } from './ErrorBoundary'
 import { Cloud } from './pages/Cloud'
-import { useIsHelper } from './sync'
+import { useIsAdmin, useIsHelper } from './sync'
+import { TopBar } from './TopBar'
 import { BatchDetail } from './pages/BatchDetail'
 import { Batches } from './pages/Batches'
 import { CustomerDetail } from './pages/CustomerDetail'
@@ -38,9 +39,11 @@ function RouteBoundary({ children }: { children: ReactNode }) {
 // HashRouter: works on any static host and when installed as a PWA, no server rewrites needed.
 export default function App() {
   const helper = useIsHelper()
+  const admin = useIsAdmin()
   return (
     <HashRouter>
       <main>
+        <TopBar />
         <RouteBoundary>
         <Routes>
           <Route path="/" element={<Home />} />
@@ -81,7 +84,7 @@ export default function App() {
           {!helper && <NavLink to="/report">Report</NavLink>}
           {!helper && <NavLink to="/expenses">Expenses</NavLink>}
           <NavLink to="/setup">Setup</NavLink>
-          <NavLink to="/cloud">Cloud &amp; helpers</NavLink>
+          <NavLink to="/cloud">{admin ? 'Manage access' : 'Cloud & team'}</NavLink>
         </span>
       </nav>
     </HashRouter>

@@ -20,17 +20,17 @@ The full product requirements (PRD) live in the Claude doc "Lettuce farm managem
 | FR-3 (part) | Tasks on the Today screen: manual tasks, plus automatic "recheck" tasks from out-of-range readings |
 | FR-10 (part) | Today screen: reservoir alerts, orders due today and tomorrow, unpaid total, open tasks, stock, transplants and harvests due in the next 7 days |
 | FR-12 | Nutrient log: pH / EC / water °C readings, out-of-range alerts, missing-reading flag after 10:00, reservoir actions, 30-day charts |
-| Sync + helpers | Supabase account, farm in the cloud, several devices, helpers by email invite; helpers never see payments, expenses or reports (enforced by the database) |
+| Sync + access | Supabase account, farm in the cloud, several devices, roles (super admin / owner / helper) by email invite, your name in the top bar; helpers never see payments, expenses or reports (enforced by the database) |
 
 Shelf life (5 days) and reading time (10:00) are constants in code until a settings screen exists.
 
 ## Data and sync
 
-The app always reads and writes the database **on the device** (IndexedDB via Dexie), so it works with no signal. When a device is linked to a farm (Setup → Cloud sync and helpers), changes upload a few seconds after they're made, and other devices' changes download on start, every minute, and when the connection comes back.
+The app always reads and writes the database **on the device** (IndexedDB via Dexie), so it works with no signal. When a device is linked to a farm (Setup → Cloud sync and access), changes upload a few seconds after they're made, and other devices' changes download on start, every minute, and when the connection comes back.
 
 - Every record has a random UUID, `updatedAt` and a `dirty` flag, set by hooks in `db.ts`. Deletes are queued as tombstones.
 - Cloud: one `records` table (farm, table, id, JSON, `updated_at`, `deleted`, `seq`). Devices pull `seq > last seen`. When two devices change the same record, the newer change wins, on the server (trigger) and on the device.
-- Row level security: members see only their farm; helpers can't read or write `payments` or `expenses`; only owners invite or remove people.
+- Row level security: members see only their farm; helpers can't read or write `payments` or `expenses`; only the super admin (whoever created the farm, or anyone they promote) invites, removes or changes people's roles; owners see everything else.
 - Standing orders have a fixed id (customer + date), so two devices creating next week's order make one order, not two.
 - Known limit: if two people change the same stock lot offline at the same time (e.g. both deliver orders), the later change wins and the count may need a manual correction.
 - Upgrading from the first version: on first start the old `leaflog` database is copied into `leaflog-sync` with new ids; the old database is left untouched as a backup.

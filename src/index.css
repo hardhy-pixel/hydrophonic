@@ -804,6 +804,123 @@ button.link {
   font-weight: 600;
 }
 
+/* ---------- Top bar: role, due tasks, new order, signed-in person ---------- */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: -16px -16px 16px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+
+.topbar a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-radius: var(--radius);
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.topbar-role,
+.topbar-bell {
+  border: 1px solid var(--border);
+  padding: 0 14px;
+}
+
+.topbar-role.admin {
+  border-color: var(--green);
+  color: var(--green) !important;
+}
+
+.topbar-bell {
+  position: relative;
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+}
+
+.topbar-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--red);
+  color: #fff;
+  font-size: 0.72rem;
+  line-height: 20px;
+  text-align: center;
+}
+
+.topbar-action {
+  padding: 0 18px;
+  background: var(--green);
+  color: #fff !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  .topbar-action {
+    color: #0d1a0e !important;
+  }
+}
+
+.topbar-user {
+  padding: 0 4px;
+  color: var(--muted) !important;
+  font-weight: 500 !important;
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--green-soft);
+  color: var(--green);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+/* Phones: keep it to role, bell and the person. */
+@media (max-width: 559px) {
+  .topbar-action {
+    display: none !important;
+  }
+  .topbar-name {
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* People list on the access screen */
+.row.person {
+  gap: 12px;
+}
+
+.person-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.person-actions select {
+  min-height: 44px;
+}
+
 /* ---------- Bottom navigation ---------- */
 
 .tabbar {
@@ -903,6 +1020,12 @@ button.link {
     max-width: none;
     margin: 0 0 0 var(--sidebar);
     padding: 32px 48px 48px;
+  }
+
+  .topbar {
+    margin: -32px -48px 28px;
+    padding: 14px 48px;
+    gap: 14px;
   }
 
   /* Ordinary pages: a comfortable reading width. Today uses more room. */

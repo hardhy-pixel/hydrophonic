@@ -17,7 +17,14 @@ const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
 export const cloudConfigured = Boolean(URL && KEY)
 export const supabase = cloudConfigured ? createClient(URL!, KEY!) : null
 
-export type Role = 'owner' | 'helper'
+/** super_admin: everything and manages access. owner: everything else. helper: no money. */
+export type Role = 'super_admin' | 'owner' | 'helper'
+
+export const ROLE_LABEL: Record<Role, string> = {
+  super_admin: 'Super admin',
+  owner: 'Owner',
+  helper: 'Helper',
+}
 
 /** Which farm this device syncs with, and as whom. Stored in the local meta table. */
 export interface FarmLink {
@@ -81,6 +88,26 @@ export function useIsHelper(): boolean {
   return useSyncState().link?.role === 'helper'
 }
 
+/** True when the signed-in person is the farm's super admin: they manage who has access. */
+export function useIsAdmin(): boolean {
+  return useSyncState().link?.role === 'super_admin'
+}
+
+/** The name the person chose, or the start of their email. */
+export function displayName(session: Session | null | undefined): string {
+  const name = (session?.user.user_metadata as { name?: string } | undefined)?.name?.trim()
+  return name || (session?.user.email ?? '').split('@')[0]
+}
+
+/** Saves the person's name on their account and on every farm they belong to. */
+export async function setMyName(name: string): Promise<void> {
+  const client = supabase!
+  const { error } = await client.auth.updateUser({ data: { name: name.trim() } })
+  if (error) throw new Error(error.message)
+  const r = await client.rpc('set_my_name', { p_name: name.trim() })
+  if (r.error) throw new Error(r.error.message)
+}
+
 // ---------------- Push / pull ----------------
 
 type LocalRow = Record<string, unknown> & { id: string; updatedAt?: number; dirty?: 0 | 1 }
@@ -94,7 +121,7 @@ export interface CloudRow {
 }
 
 function tablesFor(link: FarmLink): readonly SyncedTable[] {
-  return link.role === 'owner' ? SYNCED_TABLES : SYNCED_TABLES.filter((t) => !OWNER_ONLY_TABLES.includes(t))
+  return link.role !== 'helper' ? SYNCED_TABLES : SYNCED_TABLES.filter((t) => !OWNER_ONLY_TABLES.includes(t))
 }
 
 async function push(link: FarmLink): Promise<void> {
@@ -214,8 +241,10 @@ export async function syncNow(): Promise<void> {
   running = true
   setState({ status: 'syncing', message: undefined })
   try {
-    await push(link)
-    await pull(link)
+    const current = await refreshLink(link)
+    if (!current) throw new Error('You no longer have access to this farm. Ask its super admin.')
+    await push(current)
+    await pull(current)
     const now = Date.now()
     await setMeta(LAST_SYNC_KEY, now)
     setState({ status: 'idle', lastSync: now })
@@ -229,6 +258,23 @@ export async function syncNow(): Promise<void> {
       schedule(500)
     }
   }
+}
+
+/**
+ * Picks up role and farm-name changes made by the super admin. Returns undefined when the person
+ * was removed from the farm. A helper who becomes an owner downloads the money records from the start.
+ */
+async function refreshLink(link: FarmLink): Promise<FarmLink | undefined> {
+  const { data, error } = await supabase!.rpc('my_farms')
+  if (error) throw new Error(error.message)
+  const farm = ((data ?? []) as FarmChoice[]).find((f) => f.farm_id === link.farmId)
+  if (!farm) return undefined
+  if (farm.role === link.role && farm.name === link.farmName) return link
+  const next: FarmLink = { ...link, role: farm.role, farmName: farm.name }
+  await setMeta(LINK_KEY, next)
+  if (link.role === 'helper' && next.role !== 'helper') await setMeta(CURSOR_KEY, 0)
+  setState({ link: next })
+  return next
 }
 
 function schedule(ms: number) {
@@ -291,7 +337,7 @@ async function linkDevice(session: Session, farm: FarmChoice): Promise<void> {
 export async function createFarmAndUpload(session: Session, name: string): Promise<void> {
   const { data, error } = await supabase!.rpc('create_farm', { p_name: name })
   if (error) throw new Error(error.message)
-  await linkDevice(session, { farm_id: data as string, name, role: 'owner' })
+  await linkDevice(session, { farm_id: data as string, name, role: 'super_admin' })
   await syncNow()
 }
 
