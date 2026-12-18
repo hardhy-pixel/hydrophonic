@@ -10,6 +10,9 @@
   --red-soft: #fbe9e7;
   --amber: #8a5a00;
   --amber-soft: #fff3d6;
+  /* Tank graphs: first check, after correction (validated categorical pair) */
+  --series-check: #257de0;
+  --series-corrected: #f47230;
   --blue: #1f5fa8;
   --blue-soft: #e5eefa;
   --radius: 10px;
@@ -36,6 +39,8 @@
     --amber-soft: #352a12;
     --blue: #8ab6ec;
     --blue-soft: #1a2638;
+    --series-check: #338ced;
+    --series-corrected: #e76624;
   }
 }
 
@@ -1223,7 +1228,7 @@ a.button.whatsapp::before {
   margin-bottom: 4px;
 }
 
-.chart svg {
+.chart > svg {
   width: 100%;
   height: auto;
   background: var(--card);
@@ -1345,4 +1350,237 @@ a.button.whatsapp::before {
   width: 1.7em;
   height: 1.7em;
   filter: drop-shadow(0 2px 10px rgb(0 0 0 / 0.35));
+}
+
+/* ---------- Tanks: first check and after correction ---------- */
+.kind-mark {
+  flex: none;
+  vertical-align: -1px;
+}
+
+.kind-mark.check {
+  fill: var(--series-check);
+}
+
+.kind-mark.corrected {
+  fill: var(--series-corrected);
+}
+
+.round {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.round-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 0.92rem;
+}
+
+.round-label {
+  font-weight: 600;
+}
+
+.round-label small,
+.muted {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.round-values {
+  font-variant-numeric: tabular-nums;
+}
+
+.today-round h2 {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+}
+
+.kind-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.kind-choice button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  background: transparent;
+  color: var(--text);
+}
+
+.kind-choice button.chosen {
+  font-weight: 700;
+  border-width: 2px;
+}
+
+.kind-choice button.chosen.check {
+  border-color: var(--series-check);
+  background: color-mix(in srgb, var(--series-check) 12%, transparent);
+}
+
+.kind-choice button.chosen.corrected {
+  border-color: var(--series-corrected);
+  background: color-mix(in srgb, var(--series-corrected) 12%, transparent);
+}
+
+/* Graph */
+.trend figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 14px;
+  color: var(--text);
+}
+
+.trend .legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 0.85rem;
+}
+
+.trend .legend small {
+  color: var(--muted);
+}
+
+.band-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--green-soft);
+  border: 1px solid var(--border);
+  vertical-align: -1px;
+}
+
+.chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.chart-axis {
+  fill: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-crosshair {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.series .chart-line {
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.series.check .chart-line {
+  stroke: var(--series-check);
+}
+
+.series.corrected .chart-line {
+  stroke: var(--series-corrected);
+}
+
+.chart-point > * {
+  stroke: var(--card);
+  stroke-width: 2;
+}
+
+.series.check .chart-point > * {
+  fill: var(--series-check);
+}
+
+.series.corrected .chart-point > * {
+  fill: var(--series-corrected);
+}
+
+/* Out of range: a red ring around the marker (and "out of range" in the readout). */
+.chart-point.out > * {
+  stroke: var(--red);
+  stroke-width: 2.5;
+}
+
+.chart-point.picked > * {
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
+
+.chart-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.chart-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 1.6em;
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+}
+
+.chart-readout small {
+  color: var(--muted);
+}
+
+.round-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  flex-basis: 100%;
+  padding-left: 20px;
+}
+
+.round-row {
+  gap: 2px 8px;
+}
+
+.out-swatch {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2.5px solid var(--red);
+  vertical-align: -1px;
+}
+
+.trend .chart-axis {
+  font-size: 13px;
+}
+
+.trend .legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.kind-mark {
+  display: inline-block;
+}
+
+.trend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 8px 20px;
+  margin-bottom: 8px;
+}
+
+.trend figcaption {
+  flex-direction: column;
+  align-items: flex-start;
 }

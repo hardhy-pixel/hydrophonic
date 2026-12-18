@@ -74,6 +74,7 @@ export interface Observation extends SyncFields {
   detail: string
 }
 
+export type ReadingKind = 'check' | 'corrected'
 export interface Reading extends SyncFields {
   id?: Id
   reservoirId: Id
@@ -81,6 +82,8 @@ export interface Reading extends SyncFields {
   ph?: number
   ec?: number // mS/cm
   tempC?: number
+  /** "check": the first reading of a round; "corrected": taken after adding solution to fix it. */
+  kind?: ReadingKind
 }
 
 export type ActionType = 'topup' | 'nutrient' | 'ph' | 'change'

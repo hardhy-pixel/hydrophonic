@@ -2,8 +2,20 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useNow } from '../hooks'
-import { db, type ActionType, type Reading, type Reservoir } from '../db'
-import { formatDateTime, logReading, MAX_WATER_TEMP_C, parseNum, readingIssues } from '../logic'
+import { db, type ActionType, type ReadingKind, type Reservoir } from '../db'
+import {
+  formatDateTime,
+  logReading,
+  MAX_WATER_TEMP_C,
+  nextReadingKind,
+  parseNum,
+  READING_KIND_LABEL,
+  readingIssues,
+  toISODate,
+  todaysRound,
+  withKinds,
+} from '../logic'
+import { KindMark, TodayRound, TrendChart } from '../TankReadings'
 import { Badge, Empty, ErrorText, Field, Section } from '../ui'
 
 const ACTIONS: { value: ActionType; label: string }[] = [
@@ -24,13 +36,15 @@ export function ReservoirDetail() {
   const now = useNow()
   if (!reservoir || !readings || !actions) return null
 
+  const today = toISODate(now)
   const since = now.getTime() - 30 * 864e5
-  const last30 = readings.filter((r) => Date.parse(r.at) >= since)
+  const last30 = withKinds(readings).filter((r) => Date.parse(r.at) >= since)
+  const { firstToday, correctedToday } = todaysRound(readings, today)
 
   return (
     <div className="page">
       <p>
-        <Link to="/reservoirs">← Reservoirs</Link>
+        <Link to="/reservoirs">← Tanks</Link>
       </p>
       <h1>{reservoir.name}</h1>
       <p className="lead">
@@ -38,16 +52,30 @@ export function ReservoirDetail() {
         mS/cm · water ≤ {MAX_WATER_TEMP_C} °C
       </p>
 
-      <ReadingForm reservoir={reservoir} />
+      <section className="card today-round">
+        <h2>Today</h2>
+        <TodayRound res={reservoir} first={firstToday} corrected={correctedToday} />
+      </section>
+
+      <ReadingForm reservoir={reservoir} suggested={nextReadingKind(readings, reservoir, today)} />
 
       <Section title="Last 30 days">
         {last30.length < 2 ? (
-          <Empty>Charts appear after two readings.</Empty>
+          <Empty>Graphs appear after two readings.</Empty>
         ) : (
           <>
-            <MiniChart label="pH" readings={last30} pick={(r) => r.ph} min={reservoir.phMin} max={reservoir.phMax} />
-            <MiniChart label="EC (mS/cm)" readings={last30} pick={(r) => r.ec} min={reservoir.ecMin} max={reservoir.ecMax} />
-            <MiniChart label="Water °C" readings={last30} pick={(r) => r.tempC} max={MAX_WATER_TEMP_C} />
+          <div className="trend-grid">
+            <TrendChart label="pH" readings={last30} pick={(r) => r.ph} min={reservoir.phMin} max={reservoir.phMax} />
+            <TrendChart
+              label="EC (mS/cm)"
+              readings={last30}
+              pick={(r) => r.ec}
+              min={reservoir.ecMin}
+              max={reservoir.ecMax}
+              digits={2}
+            />
+            <TrendChart label="Water °C" readings={last30} pick={(r) => r.tempC} max={MAX_WATER_TEMP_C} />
+          </div>
           </>
         )}
         <ul className="list">
@@ -56,7 +84,10 @@ export function ReservoirDetail() {
             return (
               <li key={r.id} className="row static">
                 <span>
-                  <strong>{formatDateTime(r.at)}</strong>{' '}
+                  <strong>
+                    <KindMark kind={r.kind} /> {READING_KIND_LABEL[r.kind]}
+                  </strong>{' '}
+                  <small>{formatDateTime(r.at)}</small>{' '}
                   {issues.length ? <Badge tone="bad">{issues.join(', ')}</Badge> : <Badge tone="ok">ok</Badge>}
                   <small>
                     {[r.ph !== undefined && `pH ${r.ph}`, r.ec !== undefined && `EC ${r.ec}`, r.tempC !== undefined && `${r.tempC} °C`]
@@ -88,12 +119,16 @@ export function ReservoirDetail() {
   )
 }
 
-function ReadingForm({ reservoir }: { reservoir: Reservoir }) {
+function ReadingForm({ reservoir, suggested }: { reservoir: Reservoir; suggested: ReadingKind }) {
   const [ph, setPh] = useState('')
   const [ec, setEc] = useState('')
   const [temp, setTemp] = useState('')
   const [error, setError] = useState('')
-  const [result, setResult] = useState<{ issues: string[] } | null>(null)
+  const [result, setResult] = useState<{ issues: string[]; kind: ReadingKind } | null>(null)
+  // Follows the suggestion (after correction once today's reading was out of range) until the
+  // user picks one themselves.
+  const [chosen, setChosen] = useState<ReadingKind | null>(null)
+  const kind = chosen ?? suggested
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -106,8 +141,9 @@ function ReadingForm({ reservoir }: { reservoir: Reservoir }) {
     }
     if (values.ph !== undefined && (values.ph < 0 || values.ph > 14)) return setError('pH must be between 0 and 14.')
     if (values.ec !== undefined && (values.ec < 0 || values.ec > 10)) return setError('EC looks wrong; enter it in mS/cm (e.g. 1.2).')
-    const issues = await logReading({ reservoirId: reservoir.id!, at: new Date().toISOString(), ...values })
-    setResult({ issues })
+    const issues = await logReading({ reservoirId: reservoir.id!, at: new Date().toISOString(), kind, ...values })
+    setResult({ issues, kind })
+    setChosen(null)
     setPh('')
     setEc('')
     setTemp('')
@@ -117,6 +153,25 @@ function ReadingForm({ reservoir }: { reservoir: Reservoir }) {
   return (
     <form className="card form" onSubmit={save}>
       <h2>Log a reading</h2>
+      <div className="kind-choice" role="radiogroup" aria-label="Which reading is this?">
+        {(['check', 'corrected'] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={kind === k}
+            className={kind === k ? `chosen ${k}` : k}
+            onClick={() => setChosen(k)}
+          >
+            <KindMark kind={k} /> {READING_KIND_LABEL[k]}
+          </button>
+        ))}
+      </div>
+      <p className="note">
+        {kind === 'check'
+          ? 'The first reading: what the tank is like before you add anything.'
+          : 'Taken after adding solution to bring pH or EC back into range.'}
+      </p>
       <div className="grid3">
         <Field label="pH">
           <input inputMode="decimal" value={ph} onChange={(e) => setPh(e.target.value)} placeholder="6.0" />
@@ -132,7 +187,8 @@ function ReadingForm({ reservoir }: { reservoir: Reservoir }) {
       {result &&
         (result.issues.length ? (
           <p className="error" role="status">
-            Saved. Out of range: {result.issues.join(', ')}. A recheck task was added for 2 hours from now.
+            Saved. Out of range: {result.issues.join(', ')}. Add solution to correct it, then log the next reading as{' '}
+            <strong>After correction</strong>. A recheck task was added for 2 hours from now.
           </p>
         ) : (
           <p className="ok-text" role="status">
@@ -177,57 +233,5 @@ function ActionForm({ reservoirId }: { reservoirId: string }) {
       <input value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount, e.g. 20 L" aria-label="Amount" />
       <button type="submit">Log</button>
     </form>
-  )
-}
-
-/** Small line chart with the target range shaded. */
-function MiniChart({
-  label,
-  readings,
-  pick,
-  min,
-  max,
-}: {
-  label: string
-  readings: Reading[]
-  pick: (r: Reading) => number | undefined
-  min?: number
-  max?: number
-}) {
-  const pts = readings.flatMap((r) => {
-    const v = pick(r)
-    return v === undefined ? [] : [{ t: Date.parse(r.at), v }]
-  })
-  if (pts.length < 2) return null
-  const W = 320,
-    H = 90,
-    pad = 6
-  const vals = pts.map((p) => p.v).concat([min, max].filter((x): x is number => x !== undefined))
-  let lo = Math.min(...vals),
-    hi = Math.max(...vals)
-  if (hi === lo) {
-    hi += 1
-    lo -= 1
-  }
-  const t0 = pts[0].t,
-    t1 = pts.at(-1)!.t
-  const x = (t: number) => pad + ((t - t0) / Math.max(t1 - t0, 1)) * (W - 2 * pad)
-  const y = (v: number) => H - pad - ((v - lo) / (hi - lo)) * (H - 2 * pad)
-  const bandTop = y(max ?? hi),
-    bandBottom = y(min ?? lo)
-  return (
-    <figure className="chart">
-      <figcaption>
-        {label}: latest {pts.at(-1)!.v}
-      </figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label} over the last 30 days`}>
-        <rect x={pad} y={bandTop} width={W - 2 * pad} height={Math.max(bandBottom - bandTop, 1)} className="chart-band" />
-        <polyline points={pts.map((p) => `${x(p.t)},${y(p.v)}`).join(' ')} className="chart-line" />
-        {pts.map((p) => {
-          const out = (min !== undefined && p.v < min) || (max !== undefined && p.v > max)
-          return <circle key={p.t} cx={x(p.t)} cy={y(p.v)} r={3} className={out ? 'chart-dot bad' : 'chart-dot'} />
-        })}
-      </svg>
-    </figure>
   )
 }

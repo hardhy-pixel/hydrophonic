@@ -1,5 +1,5 @@
 import Dexie from 'dexie'
-import { db, type Batch, type GrowSystem, type Reading, type Reservoir, type Variety } from './db'
+import { db, type Batch, type GrowSystem, type Reading, type ReadingKind, type Reservoir, type Variety } from './db'
 
 // ---- Dates (local calendar days as YYYY-MM-DD) ----
 
@@ -134,6 +134,46 @@ export interface ReservoirStatus {
   issues: string[] // problems in the latest reading
   readToday: boolean
   changeDue?: string // YYYY-MM-DD; undefined = no full change logged yet
+  firstToday?: KindedReading // today's first check
+  correctedToday?: KindedReading // today's latest reading after correcting
+}
+
+// ---- First check and after correction ----
+
+export const READING_KIND_LABEL: Record<ReadingKind, string> = {
+  check: 'First check',
+  corrected: 'After correction',
+}
+
+export type KindedReading = Reading & { kind: ReadingKind }
+
+/**
+ * Gives every reading its kind. Readings saved before kinds existed: the day's first reading is
+ * the check and any later one that day counts as after correction. Expects readings sorted by time.
+ */
+export function withKinds(readings: Reading[]): KindedReading[] {
+  const seenDay = new Set<string>()
+  return readings.map((r) => {
+    const day = `${r.reservoirId}-${toISODate(new Date(r.at))}`
+    const kind = r.kind ?? (seenDay.has(day) ? 'corrected' : 'check')
+    seenDay.add(day)
+    return { ...r, kind }
+  })
+}
+
+/** Today's first check and latest after-correction reading, from one tank's readings sorted by time. */
+export function todaysRound(readings: Reading[], today: string) {
+  const list = withKinds(readings.filter((r) => toISODate(new Date(r.at)) === today))
+  return {
+    firstToday: list.find((r) => r.kind === 'check'),
+    correctedToday: list.filter((r) => r.kind === 'corrected').at(-1),
+  }
+}
+
+/** What the next reading probably is: after correction if today's last one was out of range. */
+export function nextReadingKind(readings: Reading[], res: Reservoir, today: string): ReadingKind {
+  const last = readings.filter((r) => toISODate(new Date(r.at)) === today).at(-1)
+  return last && readingIssues(last, res).length > 0 ? 'corrected' : 'check'
 }
 
 /** Current state of every active reservoir, for the dashboard and the reservoir list. */
@@ -144,12 +184,17 @@ export async function reservoirStatuses(): Promise<ReservoirStatus[]> {
     list.map(async (res) => {
       const latest = await latestReading(res.id!)
       const change = await lastFullChange(res.id!)
+      const todays = await db.readings
+        .where('[reservoirId+at]')
+        .between([res.id!, new Date(`${today}T00:00:00`).toISOString()], [res.id!, Dexie.maxKey])
+        .toArray()
       return {
         res,
         latest,
         issues: latest ? readingIssues(latest, res) : [],
         readToday: latest !== undefined && toISODate(new Date(latest.at)) === today,
         changeDue: change ? addDays(toISODate(new Date(change.at)), res.changeEveryDays) : undefined,
+        ...todaysRound(todays, today),
       }
     }),
   )
