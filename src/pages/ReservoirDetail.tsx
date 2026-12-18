@@ -14,6 +14,7 @@ import {
   toISODate,
   todaysRound,
   withKinds,
+  type KindedReading,
 } from '../logic'
 import { KindMark, TodayRound, TrendChart } from '../TankReadings'
 import { Badge, Empty, ErrorText, Field, Section } from '../ui'
@@ -79,25 +80,9 @@ export function ReservoirDetail() {
           </>
         )}
         <ul className="list">
-          {[...last30].reverse().map((r) => {
-            const issues = readingIssues(r, reservoir)
-            return (
-              <li key={r.id} className="row static">
-                <span>
-                  <strong>
-                    <KindMark kind={r.kind} /> {READING_KIND_LABEL[r.kind]}
-                  </strong>{' '}
-                  <small>{formatDateTime(r.at)}</small>{' '}
-                  {issues.length ? <Badge tone="bad">{issues.join(', ')}</Badge> : <Badge tone="ok">ok</Badge>}
-                  <small>
-                    {[r.ph !== undefined && `pH ${r.ph}`, r.ec !== undefined && `EC ${r.ec}`, r.tempC !== undefined && `${r.tempC} °C`]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </small>
-                </span>
-              </li>
-            )
-          })}
+          {[...last30].reverse().map((r) => (
+            <ReadingRow key={r.id} reading={r} reservoir={reservoir} />
+          ))}
         </ul>
       </Section>
 
@@ -233,5 +218,41 @@ function ActionForm({ reservoirId }: { reservoirId: string }) {
       <input value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount, e.g. 20 L" aria-label="Amount" />
       <button type="submit">Log</button>
     </form>
+  )
+}
+
+/** One saved reading, with Remove (asks first) for one entered by mistake. */
+function ReadingRow({ reading: r, reservoir }: { reading: KindedReading; reservoir: Reservoir }) {
+  const [confirming, setConfirming] = useState(false)
+  const issues = readingIssues(r, reservoir)
+  return (
+    <li className="row static reading-row">
+      <span>
+        <strong className="reading-kind">
+          <KindMark kind={r.kind} /> {READING_KIND_LABEL[r.kind]}
+        </strong>{' '}
+        <small>{formatDateTime(r.at)}</small>{' '}
+        {issues.length ? <Badge tone="bad">{issues.join(', ')}</Badge> : <Badge tone="ok">ok</Badge>}
+        <small>
+          {[r.ph !== undefined && `pH ${r.ph}`, r.ec !== undefined && `EC ${r.ec}`, r.tempC !== undefined && `${r.tempC} °C`]
+            .filter(Boolean)
+            .join(' · ')}
+        </small>
+      </span>
+      {!confirming ? (
+        <button type="button" className="quiet small" onClick={() => setConfirming(true)}>
+          Remove
+        </button>
+      ) : (
+        <span className="confirm-remove">
+          <button type="button" className="danger small" onClick={() => db.readings.delete(r.id!)}>
+            Yes, remove
+          </button>
+          <button type="button" className="quiet small" onClick={() => setConfirming(false)}>
+            Keep
+          </button>
+        </span>
+      )}
+    </li>
   )
 }
