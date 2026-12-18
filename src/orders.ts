@@ -5,8 +5,17 @@ import { addDays, todayISO } from './logic'
 
 export const round2 = (n: number) => Math.round(n * 100) / 100
 
-export function money(n: number): string {
+/** All prices are in Maldivian rufiyaa. */
+export const CURRENCY = 'MVR'
+
+/** A number as money without the currency, for table cells under an "(MVR)" heading. */
+export function amount(n: number): string {
   return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+/** "MVR 45.00" */
+export function money(n: number): string {
+  return `${CURRENCY} ${amount(n)}`
 }
 
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']

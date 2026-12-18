@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { db } from '../db'
 import { PAY_LABEL, PAY_TONE, STATUS_LABEL } from '../labels'
 import { formatDate, formatDateTime } from '../logic'
-import { account, deliverOrder, isOpen, money, orderHeads, orderTotal, payStatus, undoDelivery } from '../orders'
+import { account, amount, deliverOrder, isOpen, orderHeads, orderTotal, payStatus, undoDelivery } from '../orders'
 import { useIsHelper } from '../sync'
 import { Badge, Empty, ErrorText, Section } from '../ui'
 
@@ -88,8 +88,8 @@ export function OrderDetail() {
           <tr>
             <th>Lettuce</th>
             <th className="num">Heads</th>
-            <th className="num">Price</th>
-            <th className="num">Amount</th>
+            <th className="num">Price (MVR)</th>
+            <th className="num">Amount (MVR)</th>
           </tr>
         </thead>
         <tbody>
@@ -99,26 +99,26 @@ export function OrderDetail() {
                 {vName(i.varietyId)} {i.grade}
               </td>
               <td className="num">{i.qty}</td>
-              <td className="num">{money(i.price)}</td>
-              <td className="num">{money(i.qty * i.price)}</td>
+              <td className="num">{amount(i.price)}</td>
+              <td className="num">{amount(i.qty * i.price)}</td>
             </tr>
           ))}
           {order.deliveryFee > 0 && (
             <tr>
               <td colSpan={3}>Delivery fee</td>
-              <td className="num">{money(order.deliveryFee)}</td>
+              <td className="num">{amount(order.deliveryFee)}</td>
             </tr>
           )}
         </tbody>
         <tfoot>
           <tr>
             <th colSpan={3}>Total</th>
-            <th className="num">{money(orderTotal(order))}</th>
+            <th className="num">{amount(orderTotal(order))}</th>
           </tr>
           {order.status === 'delivered' && !helper && (
             <tr>
               <td colSpan={3}>Paid (oldest orders are covered first)</td>
-              <td className="num">{money(paid)}</td>
+              <td className="num">{amount(paid)}</td>
             </tr>
           )}
         </tfoot>

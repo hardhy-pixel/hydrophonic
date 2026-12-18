@@ -126,7 +126,7 @@ function VarietyForm({ initial, onDone }: { initial?: Variety; onDone: () => voi
           <input inputMode="numeric" value={toHarvest} onChange={(e) => setToHarvest(e.target.value)} />
         </Field>
       </div>
-      <Field label="Price per head" hint="Optional. Used for orders later.">
+      <Field label="Price per head (MVR)" hint="Optional. Used for orders and quick sales.">
         <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
       </Field>
       <ErrorText>{error}</ErrorText>

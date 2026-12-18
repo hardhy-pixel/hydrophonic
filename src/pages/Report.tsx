@@ -5,7 +5,7 @@ import { db } from '../db'
 import { useNow } from '../hooks'
 import { categoryLabel, CUSTOMER_TYPES } from '../labels'
 import { toISODate } from '../logic'
-import { allAccounts, money } from '../orders'
+import { allAccounts, amount, money } from '../orders'
 import { addMonths, allTimeTotals, monthCsv, monthLabel, monthOf, monthReports, type AllTime } from '../report'
 import { Empty, Section } from '../ui'
 
@@ -178,9 +178,9 @@ export function Report() {
           <thead>
             <tr>
               <th>Month</th>
-              <th className="num">Sales</th>
-              <th className="num">Costs</th>
-              <th className="num">Profit</th>
+              <th className="num">Sales (MVR)</th>
+              <th className="num">Costs (MVR)</th>
+              <th className="num">Profit (MVR)</th>
             </tr>
           </thead>
           <tbody>
@@ -193,9 +193,9 @@ export function Report() {
                       {monthLabel(m, 'short')}
                     </button>
                   </td>
-                  <td className="num">{money(x.sales)}</td>
-                  <td className="num">{money(x.expenses)}</td>
-                  <td className={`num ${x.profit < 0 ? 'bad-text' : ''}`}>{money(x.profit)}</td>
+                  <td className="num">{amount(x.sales)}</td>
+                  <td className="num">{amount(x.expenses)}</td>
+                  <td className={`num ${x.profit < 0 ? 'bad-text' : ''}`}>{amount(x.profit)}</td>
                 </tr>
               )
             })}

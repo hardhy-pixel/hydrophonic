@@ -120,7 +120,7 @@ function ExpenseForm({ today, prefill }: { today: string; prefill?: Draft }) {
   return (
     <form className="card form" onSubmit={save}>
       <div className="grid2">
-        <Field label="Amount">
+        <Field label="Amount (MVR)">
           <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus={!!prefill} />
         </Field>
         <Field label="Category">

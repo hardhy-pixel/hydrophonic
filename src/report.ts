@@ -170,7 +170,7 @@ export async function monthCsv(month: string): Promise<string> {
     const s = String(v)
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
-  const rows: (string | number)[][] = [['type', 'date', 'who / category', 'detail', 'heads', 'amount']]
+  const rows: (string | number)[][] = [['type', 'date', 'who / category', 'detail', 'heads', 'amount (MVR)']]
   for (const o of orders.filter((o) => monthOf(o.deliveryDate) === month)) {
     const detail = o.items.map((i) => `${i.qty} ${vName(i.varietyId)} ${i.grade} @ ${i.price}`).join('; ')
     rows.push(['sale', o.deliveryDate, cName(o.customerId), `#${o.no ?? ''} ${detail}`, orderHeads(o), orderTotal(o)])

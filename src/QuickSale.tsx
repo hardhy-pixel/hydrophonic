@@ -109,7 +109,7 @@ export function QuickSale({ lines, today }: { lines: ReadyLine[]; today: string 
                 </span>
               </label>
               <label className="qs-field qs-price">
-                <span>Price each</span>
+                <span>Price each (MVR)</span>
                 <input
                   inputMode="decimal"
                   value={price[id] ?? String(line.variety.pricePerHead)}

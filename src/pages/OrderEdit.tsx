@@ -144,7 +144,7 @@ function OrderForm({
       </div>
       <ItemsEditor drafts={drafts} setDrafts={setDrafts} varieties={varieties} />
       <div className="grid2">
-        <Field label="Delivery fee" hint="Optional">
+        <Field label="Delivery fee (MVR)" hint="Optional">
           <input inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} />
         </Field>
         <Field label="Notes" hint="Optional">

@@ -153,7 +153,7 @@ function PaymentForm({ customerId, suggested }: { customerId: string; suggested?
     <form className="card form" onSubmit={save}>
       <h2>Record a payment</h2>
       <div className="grid2">
-        <Field label="Amount">
+        <Field label="Amount (MVR)">
           <input
             inputMode="decimal"
             value={amount}

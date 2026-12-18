@@ -44,7 +44,7 @@ export function ItemsEditor({
             <input inputMode="numeric" value={d.qty} onChange={(e) => update(i, { qty: e.target.value })} />
           </label>
           <label>
-            <span>Price / head</span>
+            <span>Price / head (MVR)</span>
             <input inputMode="decimal" value={d.price} onChange={(e) => update(i, { price: e.target.value })} />
           </label>
           <button
