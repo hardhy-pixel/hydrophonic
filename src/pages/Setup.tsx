@@ -2,7 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { db, type GrowSystem, type Reservoir, type SystemType, type Variety, type VarietyType } from '../db'
+import { hourLabel, useReadingDueHour } from '../hooks'
 import { parseNum } from '../logic'
+import { useIsHelper } from '../sync'
 import { Badge, Empty, ErrorText, Field, Section } from '../ui'
 
 type Editing<T> = T | 'new' | null
@@ -33,6 +35,7 @@ export function Setup() {
           Cloud sync and helpers →
         </Link>
       </p>
+      <FarmSettingsSection />
       <Varieties />
       <Reservoirs />
       <Systems />
@@ -381,5 +384,39 @@ function FormButtons({
         </button>
       )}
     </div>
+  )
+}
+
+/** Farm-wide settings, shared by every device on the farm. Only owners can change them. */
+function FarmSettingsSection() {
+  const helper = useIsHelper()
+  const dueHour = useReadingDueHour()
+  const [saved, setSaved] = useState(false)
+
+  async function save(hour: number) {
+    const cur = await db.settings.get('farm')
+    await db.settings.put({ ...cur, id: 'farm', readingDueHour: hour })
+    setSaved(true)
+    setTimeout(() => setSaved(false), 2000)
+  }
+
+  return (
+    <Section title="Farm settings">
+      <Field label="Tank readings are due by">
+        <select value={dueHour} disabled={helper} onChange={(e) => void save(Number(e.target.value))}>
+          {Array.from({ length: 18 }, (_, i) => i + 5).map((h) => (
+            <option key={h} value={h}>
+              {hourLabel(h)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <p className="note">
+        {helper
+          ? 'Set by the farm owner.'
+          : 'A tank with no reading by this time shows in red on Today and in the bell. Applies to everyone on the farm.'}
+        {saved && <strong className="ok-text"> Saved.</strong>}
+      </p>
+    </Section>
   )
 }

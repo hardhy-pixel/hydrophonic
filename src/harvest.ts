@@ -115,6 +115,23 @@ export async function undoHarvest(harvest: Harvest): Promise<boolean> {
 }
 
 /**
+ * Puts an order's heads back into the system: deletes the harvests it logged and reopens the
+ * batches. Runs inside the caller's transaction (harvests, batches). Returns the batches touched.
+ */
+export async function unharvestOrder(orderId: string): Promise<string[]> {
+  const cut = await db.harvests.filter((h) => h.orderId === orderId).toArray()
+  await db.harvests.bulkDelete(cut.map((h) => h.id!))
+  const batchIds = [...new Set(cut.map((h) => h.batchId))]
+  for (const id of batchIds) {
+    const batch = await db.batches.get(id)
+    if (!batch || (batch.stage !== 'harvesting' && batch.stage !== 'finished')) continue
+    const remaining = await db.harvests.where('batchId').equals(id).count()
+    await db.batches.update(id, { stage: remaining === 0 ? 'transplanted' : 'harvesting' })
+  }
+  return batchIds
+}
+
+/**
  * Cuts an order's heads from the system: for each variety, the batches that are ready first.
  * All or nothing: if any variety is short, nothing changes and the error says which.
  * Runs inside the caller's transaction (orders, harvests, batches, varieties).

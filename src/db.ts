@@ -209,6 +209,12 @@ export type ExpenseCategory =
   | 'equipment'
   | 'other'
 
+/** Farm-wide settings: one record, id "farm". Everyone reads them; owners change them. */
+export interface FarmSettings extends SyncFields {
+  id?: Id
+  readingDueHour?: number // 0-23: a tank without a reading by this hour is flagged (default 10)
+}
+
 /** Money spent on the farm (PRD FR-9). */
 export interface Expense extends SyncFields {
   id?: Id
@@ -235,6 +241,7 @@ export const SYNCED_TABLES = [
   'orders',
   'payments',
   'expenses',
+  'settings',
 ] as const
 export type SyncedTable = (typeof SYNCED_TABLES)[number]
 
@@ -267,6 +274,7 @@ class HydroDB extends Dexie {
   orders!: EntityTable<Order, 'id'>
   payments!: EntityTable<Payment, 'id'>
   expenses!: EntityTable<Expense, 'id'>
+  settings!: EntityTable<FarmSettings, 'id'>
   tombstones!: Table<Tombstone, [string, string]>
   meta!: EntityTable<Meta, 'key'>
 
@@ -293,6 +301,11 @@ class HydroDB extends Dexie {
       tombstones: '[tbl+id]',
       meta: 'key',
     })
+    // v2: farm settings. Download everything once more, in case another device saved settings
+    // while this one still ran a version that skipped them.
+    this.version(2)
+      .stores({ settings: 'id, dirty' })
+      .upgrade((tx) => tx.table('meta').delete('cursor'))
   }
 }
 

@@ -74,6 +74,6 @@ export function todayMessage(work: TodayWork, toName: string, farmName?: string)
     }
   }
   if (!tasks.length && !orders.length) lines.push('', 'No tasks or deliveries due today.')
-  lines.push('', 'Please tick them off in LeafLog when done. Thank you!')
+  lines.push('', 'Please tick them off in Leafy Grow when done. Thank you!')
   return lines.join('\n')
 }

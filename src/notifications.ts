@@ -1,6 +1,7 @@
 import { db } from './db'
+import { hourLabel } from './hooks'
 import { batchesInSystem } from './harvest'
-import { READING_DUE_HOUR, relativeDays, reservoirStatuses, toISODate } from './logic'
+import { readingDueHour, relativeDays, reservoirStatuses, toISODate } from './logic'
 import { isOpen, orderHeads } from './orders'
 
 // What needs attention now, for the bell in the top bar. Built from the device's own data,
@@ -23,7 +24,8 @@ export async function notifications(now: Date): Promise<Notice[]> {
   const today = toISODate(now)
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
   const endOfToday = startOfToday + 86_400_000
-  const late = now.getHours() >= READING_DUE_HOUR
+  const dueHour = await readingDueHour()
+  const late = now.getHours() >= dueHour
   const [statuses, tasks, orders, customers, inSystem] = await Promise.all([
     reservoirStatuses(),
     db.tasks.orderBy('due').filter((t) => !t.doneAt && Date.parse(t.due) < endOfToday).toArray(),
@@ -41,7 +43,7 @@ export async function notifications(now: Date): Promise<Notice[]> {
         key: `r${s.res.id}`,
         tone: late ? 'bad' : 'warn',
         text: `${s.res.name}: no reading today`,
-        detail: `Due by ${READING_DUE_HOUR}:00`,
+        detail: `Due by ${hourLabel(dueHour)}`,
         to,
       })
     if (s.changeDue && s.changeDue <= today)

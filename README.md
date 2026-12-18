@@ -1,4 +1,4 @@
-# LeafLog
+# Leafy Grow (LeafLog)
 
 A phone web app (PWA) for running a small hydroponic lettuce farm: batches, reservoirs (pH / EC / water temperature), tasks, and later harvests, orders and payments.
 
@@ -10,7 +10,7 @@ The full product requirements (PRD) live in the Claude doc "Lettuce farm managem
 | --- | --- |
 | FR-1 | Setup: varieties (days to transplant / harvest), reservoirs (target pH and EC, change interval), growing systems (plant sites, reservoir) |
 | FR-2 | Batches: sow, transplant into a system (checks free plant sites), start harvesting, finish, mark failed, adjust harvest date, observations |
-| FR-4 | Harvest logging on a batch: grade A / B / rejected (with reason), multiple cuts, "last cut" finishes the batch, yield %, undo (except cuts made by delivering an order) |
+| FR-4 | Harvest logging on a batch: grade A / B / rejected (with reason), multiple cuts, "last cut" finishes the batch, yield %, undo (cuts made by delivering an order are undone with "Undo delivery" on the order) |
 | FR-5 | Ready: no stock is kept. Plants left in the system per variety and batch: ready now, this week, later |
 | FR-6 | Customers: restaurant / hotel / household, phone, address, notes, archive; balance owed or credit |
 | FR-7 | Orders: multi-line orders (variety, grade, heads, price), delivery or pickup, delivery fee; quick household order with a new customer inline; confirmed → packed → delivered, or cancelled; delivering cuts the heads from ready batches and logs the harvest (all or nothing); standing weekly orders created 7 days ahead; next-7-days orders vs plants ready in the system |
@@ -19,10 +19,10 @@ The full product requirements (PRD) live in the Claude doc "Lettuce farm managem
 | FR-11 | Monthly report: profit, sales (delivered orders), expenses, cash received; heads sold, average price, cost and margin per head; sales by customer type, top customers; expenses by category; harvested, rejected and spoiled heads; last 6 months table; CSV download |
 | FR-3 (part) | Tasks on the Today screen: manual tasks, plus automatic "recheck" tasks from out-of-range readings |
 | FR-10 (part) | Today screen: reservoir alerts, orders due today and tomorrow, unpaid total, open tasks, what is ready to harvest, transplants and harvests due in the next 7 days |
-| FR-12 | Nutrient log: pH / EC / water °C readings, out-of-range alerts, missing-reading flag after 10:00, reservoir actions, 30-day charts |
+| FR-12 | Nutrient log: pH / EC / water °C readings, out-of-range alerts, missing-reading flag after the reading time (Setup → Farm settings, default 10:00), reservoir actions, 30-day charts |
 | Sync + access | Supabase account, farm in the cloud, several devices, roles (super admin / owner / helper) by email invite, your name in the top bar; WhatsApp numbers for the team and a "WhatsApp tasks" button that opens WhatsApp with today's tasks and deliveries filled in; helpers never see payments, expenses or reports (enforced by the database) |
 
-Shelf life (5 days) and reading time (10:00) are constants in code until a settings screen exists.
+The tank reading time is a farm setting (Setup → Farm settings), synced to every device; only owners can change it. Shelf life no longer applies: lettuce is sold straight from the system.
 
 ## Data and sync
 
@@ -69,7 +69,7 @@ Every push to `main` builds the app and publishes it to GitHub Pages at https://
 - `src/pages/Cloud.tsx`: sign in, create or join a farm, invite and remove people
 - `supabase/migrations/`: the cloud database (tables, trigger, security rules)
 - `src/logic.ts`: dates, expected transplant/harvest, free plant sites, reading checks, `logReading`
-- `src/harvest.ts`: plants left per batch, what is ready, `logHarvest`, `undoHarvest`, `harvestForOrder` (ready batches first)
+- `src/harvest.ts`: plants left per batch, what is ready, `logHarvest`, `undoHarvest`, `harvestForOrder` (ready batches first), `unharvestOrder` (used by `undoDelivery`)
 - `src/orders.ts`: order totals, `deliverOrder`, `ensureStandingOrders`, payment allocation (`account`), `supplyCheck`, WhatsApp link
 - `src/report.ts`: `monthReports` (all monthly figures), `monthCsv`
 - `src/ErrorBoundary.tsx`: a crash in one screen shows a reload message instead of a blank app

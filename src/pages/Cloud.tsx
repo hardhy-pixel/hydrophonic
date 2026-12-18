@@ -46,7 +46,7 @@ export function Cloud() {
       </p>
       <h1>Cloud sync and access</h1>
       {!cloudConfigured ? (
-        <Empty>This copy of LeafLog has no cloud settings, so it works on this device only.</Empty>
+        <Empty>This copy of Leafy Grow has no cloud settings, so it works on this device only.</Empty>
       ) : session === undefined ? null : !session ? (
         <>
           {sync.link && (
@@ -65,7 +65,7 @@ export function Cloud() {
         <ChooseFarm session={session} />
       )}
       <p className="note">
-        App version {APP_VERSION}. New versions install by themselves; if this one looks old, close every LeafLog
+        App version {APP_VERSION}. New versions install by themselves; if this one looks old, close every Leafy Grow
         tab or window and open it again.
       </p>
     </div>
@@ -113,7 +113,7 @@ function SignInForm() {
   return (
     <form className="card form" onSubmit={submit}>
       <p>
-        Sign in to keep this farm's records in the cloud, use LeafLog on more than one phone, and let helpers log
+        Sign in to keep this farm's records in the cloud, use Leafy Grow on more than one phone, and let helpers log
         readings and harvests.
       </p>
       <div className="tabs" role="tablist">
@@ -645,7 +645,7 @@ function People({
             <span>
               <strong>{i.email}</strong> <Badge tone="warn">invited</Badge> <Badge>{ROLE_LABEL[i.role]}</Badge>
               {i.phone && <small>WhatsApp {i.phone}</small>}
-              <small>Joins when they sign in to LeafLog with this email.</small>
+              <small>Joins when they sign in to Leafy Grow with this email.</small>
             </span>
             <span className="push-right">
               <button

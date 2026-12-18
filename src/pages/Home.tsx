@@ -9,13 +9,12 @@ import {
   formatDate,
   formatDateTime,
   isClosed,
-  READING_DUE_HOUR,
   relativeDays,
   reservoirStatuses,
   todayISO,
   toISODate,
 } from '../logic'
-import { useNow } from '../hooks'
+import { hourLabel, useNow, useReadingDueHour } from '../hooks'
 import { Logo } from '../Logo'
 import { SyncLine } from '../SyncLine'
 import { SendTasksPanel } from '../TeamWhatsApp'
@@ -46,6 +45,7 @@ export function Home() {
   )
   const customers = useLiveQuery(() => db.customers.toArray(), [])
   const accounts = useLiveQuery(allAccounts, [])
+  const dueHour = useReadingDueHour()
   if (!statuses || !tasks || !batches || !varieties || !inSystem || !soonOrders || !customers || !accounts) return null
 
   const owedTotal = [...accounts.values()].reduce((s, a) => s + Math.max(0, a.owed), 0)
@@ -56,7 +56,7 @@ export function Home() {
   const weekEnd = new Date(`${addDays(today, 8)}T00:00:00`).getTime()
   const weekTasks = tasks.filter((t) => Date.parse(t.due) < weekEnd)
   const laterTasks = tasks.length - weekTasks.length
-  const late = now.getHours() >= READING_DUE_HOUR
+  const late = now.getHours() >= dueHour
   const variety = new Map(varieties.map((v) => [v.id!, v]))
 
   // Reservoir alerts
@@ -67,7 +67,7 @@ export function Home() {
       out.push({
         key: `r${s.res.id}`,
         tone: late ? 'bad' : 'warn',
-        text: `${s.res.name}: no reading today${late ? ` (due by ${READING_DUE_HOUR}:00)` : ''}`,
+        text: `${s.res.name}: no reading today${late ? ` (due by ${hourLabel(dueHour)})` : ''}`,
         id: s.res.id!,
       })
     if (s.changeDue && s.changeDue <= today)
@@ -142,7 +142,7 @@ export function Home() {
 
       {setupNeeded && (
         <div className="card callout">
-          <strong>Welcome to LeafLog.</strong> Start in <Link to="/setup">Setup</Link>: add your varieties, reservoirs
+          <strong>Welcome to Leafy Grow.</strong> Start in <Link to="/setup">Setup</Link>: add your varieties, reservoirs
           and growing systems.
         </div>
       )}

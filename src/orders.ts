@@ -1,6 +1,6 @@
 import { db, nextNo, type Customer, type Order, type Payment } from './db'
 import { syncBatchTasks } from './batchTasks'
-import { batchesInSystem, harvestForOrder } from './harvest'
+import { batchesInSystem, harvestForOrder, unharvestOrder } from './harvest'
 import { addDays } from './logic'
 
 export const round2 = (n: number) => Math.round(n * 100) / 100
@@ -90,6 +90,21 @@ export async function deliverOrder(order: Order, varietyName: (id: string) => st
     if (!fresh || !isOpen(fresh)) throw new Error('This order is no longer open.')
     const batchIds = await harvestForOrder(fresh, varietyName)
     await db.orders.update(fresh.id!, { status: 'delivered', deliveredAt: new Date().toISOString() })
+    return batchIds
+  })
+  for (const id of touched) await syncBatchTasks(id)
+}
+
+/**
+ * Undoes "Mark delivered": the order is open again (confirmed) and its heads go back into the
+ * batches they were cut from. Payments stay on the customer's account.
+ */
+export async function undoDelivery(order: Order): Promise<void> {
+  const touched = await db.transaction('rw', db.orders, db.harvests, db.batches, async () => {
+    const fresh = await db.orders.get(order.id!)
+    if (!fresh || fresh.status !== 'delivered') throw new Error('This order is not marked delivered.')
+    const batchIds = await unharvestOrder(fresh.id!)
+    await db.orders.update(fresh.id!, { status: 'confirmed', deliveredAt: undefined })
     return batchIds
   })
   for (const id of touched) await syncBatchTasks(id)

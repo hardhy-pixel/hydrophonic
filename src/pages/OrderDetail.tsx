@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { db } from '../db'
 import { PAY_LABEL, PAY_TONE, STATUS_LABEL } from '../labels'
 import { formatDate, formatDateTime } from '../logic'
-import { account, deliverOrder, isOpen, money, orderTotal, payStatus } from '../orders'
+import { account, deliverOrder, isOpen, money, orderHeads, orderTotal, payStatus, undoDelivery } from '../orders'
 import { useIsHelper } from '../sync'
 import { Badge, Empty, ErrorText, Section } from '../ui'
 
@@ -24,6 +24,7 @@ export function OrderDetail() {
   }, [order])
   const [error, setError] = useState('')
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const [confirmUndo, setConfirmUndo] = useState(false)
 
   if (order === null) {
     return (
@@ -146,6 +147,42 @@ export function OrderDetail() {
               </button>
             )}
           </div>
+          <ErrorText>{error}</ErrorText>
+        </Section>
+      )}
+      {order.status === 'delivered' && (
+        <Section title="Marked delivered by mistake?">
+          {!confirmUndo ? (
+            <button className="quiet" onClick={() => setConfirmUndo(true)}>
+              Undo delivery
+            </button>
+          ) : (
+            <>
+              <p className="note">
+                The order becomes open again and its {orderHeads(order)} heads go back into the batches they were cut
+                from.{!helper && ' Payments stay on the customer’s account.'}
+              </p>
+              <div className="buttons">
+                <button
+                  className="danger"
+                  onClick={async () => {
+                    try {
+                      await undoDelivery(order)
+                      setError('')
+                    } catch (e) {
+                      setError((e as Error).message)
+                    }
+                    setConfirmUndo(false)
+                  }}
+                >
+                  Yes, undo delivery of order #{order.no}
+                </button>
+                <button className="quiet" onClick={() => setConfirmUndo(false)}>
+                  Keep it delivered
+                </button>
+              </div>
+            </>
+          )}
           <ErrorText>{error}</ErrorText>
         </Section>
       )}

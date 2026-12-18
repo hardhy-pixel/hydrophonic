@@ -105,8 +105,13 @@ export function readingIssues(r: Reading, res: Reservoir): string[] {
   return issues
 }
 
-/** Hour of day after which a missing daily reading is flagged (PRD FR-12 default 10:00). */
-export const READING_DUE_HOUR = 10
+/** Default hour after which a missing daily reading is flagged (PRD FR-12: 10:00); farms can change it in Settings. */
+export const DEFAULT_READING_DUE_HOUR = 10
+
+/** The farm's reading time (Settings), or the default. */
+export async function readingDueHour(): Promise<number> {
+  return (await db.settings.get('farm'))?.readingDueHour ?? DEFAULT_READING_DUE_HOUR
+}
 
 export async function latestReading(reservoirId: string): Promise<Reading | undefined> {
   return db.readings

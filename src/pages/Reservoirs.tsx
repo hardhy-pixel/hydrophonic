@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
-import { useNow } from '../hooks'
-import { formatDateTime, READING_DUE_HOUR, relativeDays, reservoirStatuses, toISODate } from '../logic'
+import { useNow, useReadingDueHour } from '../hooks'
+import { formatDateTime, relativeDays, reservoirStatuses, toISODate } from '../logic'
 import { Badge, Empty } from '../ui'
 
 export function Reservoirs() {
@@ -9,8 +9,9 @@ export function Reservoirs() {
   const today = toISODate(now)
   // `today` in deps re-runs the query after midnight, so "read today" resets.
   const statuses = useLiveQuery(reservoirStatuses, [today])
+  const dueHour = useReadingDueHour()
   if (!statuses) return null
-  const late = now.getHours() >= READING_DUE_HOUR
+  const late = now.getHours() >= dueHour
 
   return (
     <div className="page">

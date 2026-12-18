@@ -39,7 +39,7 @@ export function Report() {
     const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }))
     const a = document.createElement('a')
     a.href = url
-    a.download = `leaflog-${month}.csv`
+    a.download = `leafy-grow-${month}.csv`
     a.click()
     URL.revokeObjectURL(url)
   }
