@@ -11,7 +11,7 @@ The full product requirements (PRD) live in the Claude doc "Lettuce farm managem
 | FR-1 | Setup: varieties (days to transplant / harvest), reservoirs (target pH and EC, change interval), growing systems (plant sites, reservoir) |
 | FR-2 | Batches: sow, transplant into a system (checks free plant sites), start harvesting, finish, mark failed, adjust harvest date, observations |
 | FR-4 | Harvest logging on a batch: grade A / B / rejected (with reason), multiple cuts, "last cut" finishes the batch, yield %, undo (cuts made by delivering an order are undone with "Undo delivery" on the order) |
-| FR-5 | Ready: no stock is kept. Plants left in the system per variety and batch: ready now, this week, later |
+| FR-5 | Ready: no stock is kept. Plants left in the system per variety and batch: ready now, this week, later. **Sell now** on Ready: quick sale to a walk-in buyer, saved as a delivered (and paid) order for "Walk-in customers" |
 | FR-6 | Customers: restaurant / hotel / household, phone, address, notes, archive; balance owed or credit |
 | FR-7 | Orders: multi-line orders (variety, grade, heads, price), delivery or pickup, delivery fee; quick household order with a new customer inline; confirmed → packed → delivered, or cancelled; delivering cuts the heads from ready batches and logs the harvest (all or nothing); standing weekly orders created 7 days ahead; next-7-days orders vs plants ready in the system |
 | FR-8 | Payments: cash / transfer / other, applied to the oldest delivered orders first; paid / part paid / unpaid per order; unpaid list; WhatsApp reminder link |

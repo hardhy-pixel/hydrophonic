@@ -1609,3 +1609,101 @@ button.small {
   font-size: 0.88rem;
   white-space: nowrap;
 }
+
+/* ---------- Ready: Sell now ---------- */
+.qs-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.qs-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: end;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.qs-name {
+  display: flex;
+  flex-direction: column;
+  align-self: center;
+}
+
+.qs-name small,
+.qs-field > span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.qs-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.qs-price input {
+  width: 5.5em;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.stepper input {
+  width: 3.4em;
+  text-align: center;
+  border-radius: 0;
+}
+
+.stepper button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.stepper button:first-child {
+  border-radius: 10px 0 0 10px;
+}
+
+.stepper button:last-child {
+  border-radius: 0 10px 10px 0;
+}
+
+.pay-choice {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.pay-choice button {
+  min-height: 44px;
+  background: transparent;
+  color: var(--text);
+}
+
+.pay-choice button.chosen {
+  font-weight: 700;
+  border: 2px solid var(--green);
+  background: var(--green-soft);
+}
+
+.qs-today {
+  margin: 16px 0 6px;
+  font-size: 1rem;
+}
+
+@media (max-width: 420px) {
+  .qs-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .qs-name {
+    grid-column: 1 / -1;
+  }
+}

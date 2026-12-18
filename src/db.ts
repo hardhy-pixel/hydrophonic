@@ -182,6 +182,7 @@ export interface Order extends SyncFields {
   notes?: string
   status: OrderStatus
   fromStanding?: boolean
+  quickSale?: boolean // sold on the spot from Ready: delivered (and usually paid) at once
   createdAt: string // ISO datetime
   deliveredAt?: string // ISO datetime
 }

@@ -5,6 +5,7 @@ import { batchesInSystem, readyByVariety } from '../harvest'
 import { useNow } from '../hooks'
 import { formatDate, relativeDays, toISODate } from '../logic'
 import { Badge, Empty, Section } from '../ui'
+import { QuickSale } from '../QuickSale'
 
 /** What is growing in the system and when it can be cut and sold. There is no stock. */
 export function Ready() {
@@ -30,6 +31,8 @@ export function Ready() {
         {readyNow} plants ready to sell now, {thisWeek} more this week. Marking an order delivered cuts its
         heads from the ready batches first.
       </p>
+      <QuickSale lines={lines} today={today} />
+
       {lines.length === 0 && (
         <Empty>
           Nothing growing in the system. Transplant a batch from <Link to="/batches">Batches</Link>.

@@ -1,7 +1,7 @@
-import { db, nextNo, type Customer, type Order, type Payment } from './db'
+import { db, nextNo, type Customer, type Order, type OrderItem, type PayMethod, type Payment } from './db'
 import { syncBatchTasks } from './batchTasks'
 import { batchesInSystem, harvestForOrder, unharvestOrder } from './harvest'
-import { addDays } from './logic'
+import { addDays, todayISO } from './logic'
 
 export const round2 = (n: number) => Math.round(n * 100) / 100
 
@@ -108,6 +108,63 @@ export async function undoDelivery(order: Order): Promise<void> {
     return batchIds
   })
   for (const id of touched) await syncBatchTasks(id)
+}
+
+// ---------------- Quick sales ----------------
+
+/**
+ * Walk-in buyers share one customer record. A fixed id, so two devices that both create it end
+ * up with the same record after syncing.
+ */
+export const WALK_IN_ID = 'walk-in'
+
+export interface QuickSaleInput {
+  items: OrderItem[]
+  buyer?: string // optional name or phone, kept in the order's notes
+  paid?: PayMethod // money taken now; leave out if not paid yet (or a helper sold it)
+}
+
+/**
+ * Sells lettuce on the spot: one order, delivered at once (heads cut from ready batches first),
+ * plus the payment when the money was taken. All or nothing: if a variety is short, nothing is saved.
+ * Returns the new order.
+ */
+export async function quickSale(input: QuickSaleInput, varietyName: (id: string) => string): Promise<Order> {
+  const items = input.items.filter((i) => i.qty > 0)
+  if (items.length === 0) throw new Error('Enter how many heads you are selling.')
+  const today = todayISO()
+  const now = new Date().toISOString()
+  const tables = [db.orders, db.harvests, db.batches, db.varieties, db.customers, ...(input.paid ? [db.payments] : [])]
+  const { order, touched } = await db.transaction('rw', tables, async () => {
+    if (!(await db.customers.get(WALK_IN_ID)))
+      await db.customers.put({ id: WALK_IN_ID, name: 'Walk-in customers', type: 'other', archived: false })
+    const order: Order = {
+      no: await nextNo('orders'),
+      customerId: WALK_IN_ID,
+      deliveryDate: today,
+      fulfilment: 'pickup',
+      items,
+      deliveryFee: 0,
+      notes: input.buyer?.trim() ? `Quick sale · ${input.buyer.trim()}` : 'Quick sale',
+      status: 'confirmed',
+      quickSale: true,
+      createdAt: now,
+    }
+    order.id = await db.orders.add(order)
+    const touched = await harvestForOrder(order, varietyName)
+    await db.orders.update(order.id, { status: 'delivered', deliveredAt: now })
+    if (input.paid)
+      await db.payments.add({
+        customerId: WALK_IN_ID,
+        date: today,
+        amount: orderTotal(order),
+        method: input.paid,
+        note: `Quick sale #${order.no}`,
+      })
+    return { order: { ...order, status: 'delivered' as const, deliveredAt: now }, touched }
+  })
+  for (const id of touched) await syncBatchTasks(id)
+  return order
 }
 
 // ---------------- Standing orders ----------------
