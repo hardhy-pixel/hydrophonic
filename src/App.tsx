@@ -1,24 +1,40 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from 'react'
 import { HashRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { Logo } from './Logo'
 import { ErrorBoundary } from './ErrorBoundary'
-import { Cloud } from './pages/Cloud'
 import { useIsAdmin, useIsHelper } from './sync'
 import { TopBar } from './TopBar'
-import { BatchDetail } from './pages/BatchDetail'
-import { Batches } from './pages/Batches'
-import { CustomerDetail } from './pages/CustomerDetail'
-import { Customers } from './pages/Customers'
-import { Expenses } from './pages/Expenses'
 import { Home } from './pages/Home'
-import { Report } from './pages/Report'
-import { OrderDetail } from './pages/OrderDetail'
-import { OrderEdit } from './pages/OrderEdit'
-import { Orders } from './pages/Orders'
-import { ReservoirDetail } from './pages/ReservoirDetail'
-import { Reservoirs } from './pages/Reservoirs'
-import { Setup } from './pages/Setup'
-import { Ready } from './pages/Ready'
+
+// Today opens first; every other page is its own small file, loaded when needed. All of them are
+// fetched in the background right after the first screen shows, so switching pages stays instant.
+const pages: (() => Promise<unknown>)[] = []
+function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
+  pages.push(load)
+  return lazy(() => load().then((m) => ({ default: m[name] })))
+}
+const Batches = page(() => import('./pages/Batches'), 'Batches')
+const BatchDetail = page(() => import('./pages/BatchDetail'), 'BatchDetail')
+const Reservoirs = page(() => import('./pages/Reservoirs'), 'Reservoirs')
+const ReservoirDetail = page(() => import('./pages/ReservoirDetail'), 'ReservoirDetail')
+const Ready = page(() => import('./pages/Ready'), 'Ready')
+const Orders = page(() => import('./pages/Orders'), 'Orders')
+const OrderEdit = page(() => import('./pages/OrderEdit'), 'OrderEdit')
+const OrderDetail = page(() => import('./pages/OrderDetail'), 'OrderDetail')
+const Customers = page(() => import('./pages/Customers'), 'Customers')
+const CustomerDetail = page(() => import('./pages/CustomerDetail'), 'CustomerDetail')
+const Report = page(() => import('./pages/Report'), 'Report')
+const Expenses = page(() => import('./pages/Expenses'), 'Expenses')
+const Cloud = page(() => import('./pages/Cloud'), 'Cloud')
+const Setup = page(() => import('./pages/Setup'), 'Setup')
+
+function usePrefetchPages() {
+  useEffect(() => {
+    const run = () => pages.forEach((load) => load().catch(() => {}))
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500))
+    idle(run)
+  }, [])
+}
 
 /** Money screens: hidden from helpers (the server doesn't send them money records either). */
 function OwnerOnly({ children }: { children: ReactNode }) {
@@ -41,11 +57,13 @@ function RouteBoundary({ children }: { children: ReactNode }) {
 export default function App() {
   const helper = useIsHelper()
   const admin = useIsAdmin()
+  usePrefetchPages()
   return (
     <HashRouter>
       <main>
         <TopBar />
         <RouteBoundary>
+        <Suspense fallback={<div className="page" aria-busy="true" />}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/batches" element={<Batches />} />
@@ -66,6 +84,7 @@ export default function App() {
           <Route path="/setup" element={<Setup />} />
           <Route path="*" element={<Home />} />
         </Routes>
+        </Suspense>
         </RouteBoundary>
       </main>
       {/* Bottom tab bar on phones; a left side menu on wide screens (see index.css). */}

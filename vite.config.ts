@@ -8,6 +8,20 @@ export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   // Shown on the Cloud page so you can tell which version a device is running.
   define: { __APP_VERSION__: JSON.stringify((process.env.GITHUB_SHA ?? 'dev').slice(0, 7)) },
+  build: {
+    rollupOptions: {
+      output: {
+        // Libraries in their own files: they rarely change, so an app update downloads only our code.
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return undefined
+          if (id.includes('@supabase')) return 'supabase'
+          if (id.includes('dexie')) return 'dexie'
+          if (/[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) return 'react'
+          return undefined
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     // Installable on Android/iPhone home screens and usable offline.
@@ -22,6 +36,9 @@ export default defineConfig({
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,woff2}'], // fonts too, so headings look the same offline
+        // Only Latin letters are used: skip saving the Cyrillic, Vietnamese, maths and symbol fonts
+        // (the browser still fetches one if a name ever needs it).
+        globIgnores: ['**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese,math,symbols}-*.woff2'],
       },
       manifest: {
         name: 'Leafy Grow',
