@@ -124,8 +124,46 @@ function tablesFor(link: FarmLink): readonly SyncedTable[] {
   return link.role !== 'helper' ? SYNCED_TABLES : SYNCED_TABLES.filter((t) => !OWNER_ONLY_TABLES.includes(t))
 }
 
+const PHOTO_BUCKET = 'photos'
+const photoPath = (farmId: string, id: string) => `${farmId}/${id}.jpg`
+
+/** Uploads full-size gallery pictures that are only on this device. */
+async function pushPhotoFiles(link: FarmLink): Promise<void> {
+  const bucket = supabase!.storage.from(PHOTO_BUCKET)
+  const pending = await db.photoFiles.where('uploaded').equals(0).toArray()
+  for (const file of pending) {
+    // Removed meanwhile: nothing to upload.
+    if (!(await db.photos.get(file.id))) {
+      await db.photoFiles.delete(file.id)
+      continue
+    }
+    const { error } = await bucket.upload(photoPath(link.farmId, file.id), file.blob, {
+      contentType: 'image/jpeg',
+      upsert: true,
+    })
+    if (error) throw new Error(`Photo upload: ${error.message}`)
+    await db.photoFiles.update(file.id, { uploaded: 1 })
+  }
+}
+
+/**
+ * The full-size picture of a gallery photo: from this device, else downloaded from the farm's
+ * cloud storage (and kept here). Undefined when it can't be had right now.
+ */
+export async function photoFile(id: string): Promise<Blob | undefined> {
+  const local = await db.photoFiles.get(id)
+  if (local) return local.blob
+  const link = await getMeta<FarmLink>(LINK_KEY)
+  if (!supabase || !link || !navigator.onLine) return undefined
+  const { data, error } = await supabase.storage.from(PHOTO_BUCKET).download(photoPath(link.farmId, id))
+  if (error || !data) return undefined
+  if (await db.photos.get(id)) await db.photoFiles.put({ id, blob: data, uploaded: 1 })
+  return data
+}
+
 async function push(link: FarmLink): Promise<void> {
   const client = supabase!
+  await pushPhotoFiles(link)
   for (const name of tablesFor(link)) {
     const table = db.table<LocalRow, string>(name)
     const dirty = await table.where('dirty').equals(1).toArray()
@@ -152,6 +190,11 @@ async function push(link: FarmLink): Promise<void> {
   const tombs = (await db.tombstones.toArray()).filter((t) => allowed.has(t.tbl))
   for (let i = 0; i < tombs.length; i += PAGE) {
     const chunk = tombs.slice(i, i + PAGE)
+    const photos = chunk.filter((t) => t.tbl === 'photos').map((t) => photoPath(link.farmId, t.id))
+    if (photos.length) {
+      const { error } = await client.storage.from(PHOTO_BUCKET).remove(photos)
+      if (error) throw new Error(`Photo removal: ${error.message}`)
+    }
     const payload = chunk.map((t) => ({
       farm_id: link.farmId,
       tbl: t.tbl,
@@ -190,7 +233,8 @@ async function pull(link: FarmLink): Promise<void> {
 /** Writes rows from the cloud into the local database. Exported for testing. */
 export async function applyRemoteRows(rows: CloudRow[], cursor?: number): Promise<void> {
   const known = new Set<string>(SYNCED_TABLES)
-  await db.transaction('rw', [...SYNCED_TABLES.map((t) => db.table(t)), db.tombstones, db.meta], async (tx) => {
+  const tables = [...SYNCED_TABLES.map((t) => db.table(t)), db.tombstones, db.meta, db.photoFiles]
+  await db.transaction('rw', tables, async (tx) => {
     markFromSync(tx)
     for (const r of rows) {
       if (!known.has(r.tbl)) continue
@@ -201,8 +245,10 @@ export async function applyRemoteRows(rows: CloudRow[], cursor?: number): Promis
       const tomb = await db.tombstones.get([r.tbl, r.id])
       if (tomb && tomb.deletedAt > r.updated_at) continue
       if (tomb) await db.tombstones.delete([r.tbl, r.id])
-      if (r.deleted) await table.delete(r.id)
-      else await table.put({ ...r.data, id: r.id, updatedAt: r.updated_at, dirty: 0 })
+      if (r.deleted) {
+        await table.delete(r.id)
+        if (r.tbl === 'photos') await db.photoFiles.delete(r.id)
+      } else await table.put({ ...r.data, id: r.id, updatedAt: r.updated_at, dirty: 0 })
     }
     if (cursor !== undefined) await db.meta.put({ key: CURSOR_KEY, value: cursor })
   })
@@ -210,7 +256,7 @@ export async function applyRemoteRows(rows: CloudRow[], cursor?: number): Promis
 
 async function countPending(link?: FarmLink): Promise<number> {
   const tables = link ? tablesFor(link) : SYNCED_TABLES
-  let n = await db.tombstones.count()
+  let n = (await db.tombstones.count()) + (await db.photoFiles.where('uploaded').equals(0).count())
   for (const t of tables) n += await db.table(t).where('dirty').equals(1).count()
   return n
 }
@@ -368,10 +414,11 @@ export async function localRecordCount(): Promise<number> {
 export async function joinFarmAndDownload(session: Session, farm: FarmChoice): Promise<void> {
   // Let a sync of the previous farm finish first, so it can't write that farm's rows after the clear.
   while (running) await new Promise((r) => setTimeout(r, 100))
-  await db.transaction('rw', [...SYNCED_TABLES.map((t) => db.table(t)), db.tombstones], async (tx) => {
+  await db.transaction('rw', [...SYNCED_TABLES.map((t) => db.table(t)), db.tombstones, db.photoFiles], async (tx) => {
     markFromSync(tx)
     for (const t of SYNCED_TABLES) await db.table(t).clear()
     await db.tombstones.clear()
+    await db.photoFiles.clear()
   })
   await linkDevice(session, farm)
   await syncNow()
@@ -379,9 +426,11 @@ export async function joinFarmAndDownload(session: Session, farm: FarmChoice): P
 
 /** Unlinks this device and signs out. Local data stays and will upload again if linked to a new farm. */
 export async function disconnectDevice(): Promise<void> {
-  await db.transaction('rw', [...SYNCED_TABLES.map((t) => db.table(t)), db.meta], async (tx) => {
+  await db.transaction('rw', [...SYNCED_TABLES.map((t) => db.table(t)), db.meta, db.photoFiles], async (tx) => {
     markFromSync(tx)
     for (const t of SYNCED_TABLES) await db.table(t).toCollection().modify({ dirty: 1 })
+    // Pictures only this device has go up to the next farm; the others can't be fetched any more.
+    await db.photoFiles.toCollection().modify({ uploaded: 0 })
     await db.meta.bulkDelete([LINK_KEY, CURSOR_KEY, LAST_SYNC_KEY])
   })
   await supabase?.auth.signOut()

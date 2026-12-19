@@ -107,6 +107,7 @@ export function Home() {
         <nav className="hero-links" aria-label="More">
           {!helper && <Link to="/report">Report</Link>}
           {!helper && <Link to="/expenses">+ Expense</Link>}
+          <Link to="/gallery">Gallery</Link>
           <Link to="/setup">Setup</Link>
         </nav>
         <div className="hero-text">

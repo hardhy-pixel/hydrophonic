@@ -27,6 +27,7 @@ const Report = page(() => import('./pages/Report'), 'Report')
 const Expenses = page(() => import('./pages/Expenses'), 'Expenses')
 const Cloud = page(() => import('./pages/Cloud'), 'Cloud')
 const Setup = page(() => import('./pages/Setup'), 'Setup')
+const Gallery = page(() => import('./pages/Gallery'), 'Gallery')
 
 function usePrefetchPages() {
   useEffect(() => {
@@ -82,6 +83,7 @@ export default function App() {
           <Route path="/expenses" element={<OwnerOnly><Expenses /></OwnerOnly>} />
           <Route path="/cloud" element={<Cloud />} />
           <Route path="/setup" element={<Setup />} />
+          <Route path="/gallery" element={<Gallery />} />
           <Route path="*" element={<Home />} />
         </Routes>
         </Suspense>
@@ -101,6 +103,7 @@ export default function App() {
         <NavLink to="/orders">Orders</NavLink>
         <span className="nav-extra">
           <NavLink to="/customers">Customers</NavLink>
+          <NavLink to="/gallery">Gallery</NavLink>
           {!helper && <NavLink to="/report">Report</NavLink>}
           {!helper && <NavLink to="/expenses">Expenses</NavLink>}
           <NavLink to="/setup">Setup</NavLink>

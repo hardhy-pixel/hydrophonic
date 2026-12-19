@@ -20,6 +20,7 @@ The full product requirements (PRD) live in the Claude doc "Lettuce farm managem
 | FR-3 (part) | Tasks on the Today screen: manual tasks, plus automatic "recheck" tasks from out-of-range readings |
 | FR-10 (part) | Today screen: reservoir alerts, orders due today and tomorrow, unpaid total, open tasks, what is ready to harvest, transplants and harvests due in the next 7 days |
 | FR-12 | Nutrient log: pH / EC / water °C readings, out-of-range alerts, missing-reading flag after the reading time (Setup → Farm settings, default 10:00), reservoir actions, 30-day charts |
+| Gallery | Farm photos, newest first, grouped by day, optional description. Shrunk on the phone (1600 px); a small preview syncs in the record, the full photo in the private `photos` storage bucket (`<farm id>/<photo id>.jpg`), readable only by that farm's members |
 | Sync + access | Supabase account, farm in the cloud, several devices, roles (super admin / owner / helper) by email invite, your name in the top bar; WhatsApp numbers for the team and a "WhatsApp tasks" button that opens WhatsApp with today's tasks and deliveries filled in; helpers never see payments, expenses or reports (enforced by the database) |
 
 The tank reading time is a farm setting (Setup → Farm settings), synced to every device; only owners can change it. Shelf life no longer applies: lettuce is sold straight from the system.
@@ -65,7 +66,8 @@ Every push to `main` builds the app and publishes it to GitHub Pages at https://
 
 - `src/db.ts`: database tables and types, UUIDs, sync bookkeeping hooks
 - `src/migrate.ts`: one-time copy from the first database (number ids) to the new one
-- `src/sync.ts`: push / pull with Supabase, sync status, sign-in and farm actions
+- `src/sync.ts`: push / pull with Supabase, sync status, sign-in and farm actions, gallery photo upload / download
+- `src/photos.ts`: shrinking, adding and removing gallery photos
 - `src/pages/Cloud.tsx`: sign in, create or join a farm, invite and remove people
 - `supabase/migrations/`: the cloud database (tables, trigger, security rules)
 - `src/logic.ts`: dates, expected transplant/harvest, free plant sites, reading checks, `logReading`

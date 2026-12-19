@@ -228,6 +228,28 @@ export interface Expense extends SyncFields {
   note?: string
 }
 
+/**
+ * A gallery photo. The record (with a small preview) syncs like any other; the full-size picture
+ * is kept in `photoFiles` on the device that took it and in cloud storage at <farm id>/<id>.jpg.
+ */
+export interface Photo extends SyncFields {
+  id?: Id
+  addedAt: string // ISO datetime: the gallery shows the newest first
+  takenAt?: string // ISO datetime from the file, when the phone gave one
+  description?: string
+  thumb: string // small JPEG as a data URL, for the grid
+  width: number // full-size picture
+  height: number
+  by?: string // who added it
+}
+
+/** Full-size picture of a photo, on this device only. uploaded: 1 once it is in cloud storage. */
+export interface PhotoFile {
+  id: Id
+  blob: Blob
+  uploaded: 0 | 1
+}
+
 /** Every table that syncs to the cloud. Order matters only for readability. */
 export const SYNCED_TABLES = [
   'varieties',
@@ -246,6 +268,7 @@ export const SYNCED_TABLES = [
   'payments',
   'expenses',
   'settings',
+  'photos',
 ] as const
 export type SyncedTable = (typeof SYNCED_TABLES)[number]
 
@@ -279,6 +302,8 @@ class HydroDB extends Dexie {
   payments!: EntityTable<Payment, 'id'>
   expenses!: EntityTable<Expense, 'id'>
   settings!: EntityTable<FarmSettings, 'id'>
+  photos!: EntityTable<Photo, 'id'>
+  photoFiles!: Table<PhotoFile, Id>
   tombstones!: Table<Tombstone, [string, string]>
   meta!: EntityTable<Meta, 'key'>
 
@@ -309,6 +334,10 @@ class HydroDB extends Dexie {
     // while this one still ran a version that skipped them.
     this.version(2)
       .stores({ settings: 'id, dirty' })
+      .upgrade((tx) => tx.table('meta').delete('cursor'))
+    // v3: gallery. Download everything again, as an older version skipped photo records.
+    this.version(3)
+      .stores({ photos: 'id, addedAt, dirty', photoFiles: 'id, uploaded' })
       .upgrade((tx) => tx.table('meta').delete('cursor'))
   }
 }
