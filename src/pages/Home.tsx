@@ -59,20 +59,30 @@ export function Home() {
   const late = now.getHours() >= dueHour
   const variety = new Map(varieties.map((v) => [v.id!, v]))
 
-  // Reservoir alerts
-  const alerts = statuses.flatMap((s) => {
-    const out: { key: string; tone: 'bad' | 'warn'; text: string; id: string }[] = []
-    if (s.issues.length) out.push({ key: `i${s.res.id}`, tone: 'bad', text: `${s.res.name}: ${s.issues.join(', ')}`, id: s.res.id! })
-    if (!s.readToday)
-      out.push({
-        key: `r${s.res.id}`,
-        tone: late ? 'bad' : 'warn',
-        text: `${s.res.name}: no reading today${late ? ` (due by ${hourLabel(dueHour)})` : ''}`,
-        id: s.res.id!,
-      })
-    if (s.changeDue && s.changeDue <= today)
-      out.push({ key: `c${s.res.id}`, tone: 'warn', text: `${s.res.name}: full change due ${relativeDays(s.changeDue, today)}`, id: s.res.id! })
-    return out
+  // One line per tank: green when today's reading is in range, red when it isn't (or is late).
+  const tankLines = statuses.map((s) => {
+    const values = s.latest
+      ? [
+          s.latest.ph !== undefined && `pH ${s.latest.ph}`,
+          s.latest.ec !== undefined && `EC ${s.latest.ec}`,
+          s.latest.tempC !== undefined && `${s.latest.tempC} °C`,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : ''
+    const tone: 'ok' | 'bad' | 'warn' = !s.readToday ? (late ? 'bad' : 'warn') : s.issues.length ? 'bad' : 'ok'
+    const status = !s.readToday
+      ? `No reading today${late ? ` (due by ${hourLabel(dueHour)})` : ''}`
+      : s.issues.length
+        ? s.issues.join(', ')
+        : 'Readings in range'
+    const when = s.latest
+      ? s.readToday
+        ? `read ${new Date(s.latest.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`
+        : `last read ${formatDateTime(s.latest.at)}`
+      : 'never read'
+    const change = s.changeDue && s.changeDue <= today ? `Full change due ${relativeDays(s.changeDue, today)}` : undefined
+    return { res: s.res, tone, status, detail: [values, when].filter(Boolean).join(' · '), change }
   })
 
   // Batch milestones in the next 7 days
@@ -151,12 +161,18 @@ export function Home() {
       <div className="home-grid">
       <Section title="Nutrient solution">
         {statuses.length === 0 && <Empty>No reservoirs yet.</Empty>}
-        {statuses.length > 0 && alerts.length === 0 && <p className="ok-text">All reservoirs read today and in range.</p>}
         <ul className="list">
-          {alerts.map((a) => (
-            <li key={a.key}>
-              <Link className={`row alert-${a.tone}`} to={`/reservoirs/${a.id}`}>
-                <span>{a.text}</span>
+          {tankLines.map((t) => (
+            <li key={t.res.id}>
+              <Link className={`row tank-line alert-${t.tone}`} to={`/reservoirs/${t.res.id}`}>
+                <span>
+                  <strong>
+                    <span className="tank-dot" aria-hidden="true" /> {t.res.name}:{' '}
+                    <span className="tank-status">{t.status}</span>
+                  </strong>
+                  <small>{t.detail}</small>
+                  {t.change && <small className="tank-change">{t.change}</small>}
+                </span>
               </Link>
             </li>
           ))}

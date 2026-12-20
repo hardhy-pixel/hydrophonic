@@ -311,6 +311,11 @@ input[type='checkbox'] {
   background: var(--amber-soft);
 }
 
+.alert-ok {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
 .row.done > span {
   color: var(--muted);
   text-decoration: line-through;
@@ -574,7 +579,7 @@ input[type='checkbox'] {
     border-radius: 18px;
   }
 
-  .home-grid .row:not(.alert-bad, .alert-warn) {
+  .home-grid .row:not(.alert-bad, .alert-warn, .alert-ok) {
     background: var(--bg);
   }
 }
@@ -1889,4 +1894,48 @@ button.small {
 .viewer-remove {
   align-items: center;
   justify-content: flex-start;
+}
+
+/* Today: one line per tank, coloured by its readings */
+.tank-line > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tank-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 2px;
+  border-radius: 50%;
+  vertical-align: 0.05em;
+}
+
+.alert-ok .tank-dot {
+  background: var(--green);
+}
+
+.alert-bad .tank-dot {
+  background: var(--red);
+}
+
+.alert-warn .tank-dot {
+  background: var(--amber);
+}
+
+.tank-status {
+  font-weight: 500;
+}
+
+.alert-ok .tank-status {
+  color: var(--green);
+}
+
+.alert-bad .tank-status {
+  color: var(--red);
+}
+
+.tank-change {
+  color: var(--amber) !important;
 }
