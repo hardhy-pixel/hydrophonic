@@ -33,6 +33,7 @@ export interface Reservoir extends SyncFields {
   phMax: number
   ecMin: number // mS/cm
   ecMax: number
+  maxTempC?: number // warm water above this is flagged (root rot risk); default MAX_WATER_TEMP_C
   changeEveryDays: number
   archived: boolean
 }

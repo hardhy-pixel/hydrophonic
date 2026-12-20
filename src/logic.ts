@@ -88,7 +88,10 @@ export function freeSites(system: GrowSystem, batches: Batch[], ignoreBatchId?: 
 
 // ---- Reservoirs ----
 
+/** Default water limit for a tank; each tank can have its own (Setup → Reservoirs). */
 export const MAX_WATER_TEMP_C = 24
+
+export const maxWaterTemp = (res: Pick<Reservoir, 'maxTempC'>) => res.maxTempC ?? MAX_WATER_TEMP_C
 
 /** Problems with a reading against its reservoir's targets; empty = all in range. */
 export function readingIssues(r: Reading, res: Reservoir): string[] {
@@ -99,8 +102,8 @@ export function readingIssues(r: Reading, res: Reservoir): string[] {
   if (r.ec !== undefined && (r.ec < res.ecMin || r.ec > res.ecMax)) {
     issues.push(`EC ${r.ec} ${r.ec < res.ecMin ? 'low' : 'high'}`)
   }
-  if (r.tempC !== undefined && r.tempC > MAX_WATER_TEMP_C) {
-    issues.push(`water ${r.tempC} °C (root rot risk)`)
+  if (r.tempC !== undefined && r.tempC > maxWaterTemp(res)) {
+    issues.push(`water ${r.tempC} °C, above ${maxWaterTemp(res)} °C (root rot risk)`)
   }
   return issues
 }

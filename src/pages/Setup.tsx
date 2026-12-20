@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { db, type GrowSystem, type Reservoir, type SystemType, type Variety, type VarietyType } from '../db'
 import { hourLabel, useReadingDueHour } from '../hooks'
-import { parseNum } from '../logic'
+import { MAX_WATER_TEMP_C, maxWaterTemp, parseNum } from '../logic'
 import { useIsHelper } from '../sync'
 import { Badge, Empty, ErrorText, Field, Section } from '../ui'
 
@@ -163,7 +163,8 @@ function Reservoirs() {
               <span>
                 <strong>{r.name}</strong> {r.archived && <Badge>archived</Badge>}
                 <small>
-                  {r.volumeL} L · pH {r.phMin}–{r.phMax} · EC {r.ecMin}–{r.ecMax} · change every {r.changeEveryDays} d
+                  {r.volumeL} L · pH {r.phMin}–{r.phMax} · EC {r.ecMin}–{r.ecMax} · water ≤ {maxWaterTemp(r)} °C · change every{' '}
+                  {r.changeEveryDays} d
                 </small>
               </span>
             </button>
@@ -181,6 +182,7 @@ function ReservoirForm({ initial, onDone }: { initial?: Reservoir; onDone: () =>
   const [phMax, setPhMax] = useState(String(initial?.phMax ?? 6.5))
   const [ecMin, setEcMin] = useState(String(initial?.ecMin ?? 0.8))
   const [ecMax, setEcMax] = useState(String(initial?.ecMax ?? 1.8))
+  const [maxTemp, setMaxTemp] = useState(String(initial ? maxWaterTemp(initial) : MAX_WATER_TEMP_C))
   const [change, setChange] = useState(String(initial?.changeEveryDays ?? 14))
   const [error, setError] = useState('')
 
@@ -192,12 +194,14 @@ function ReservoirForm({ initial, onDone }: { initial?: Reservoir; onDone: () =>
       phMax: parseNum(phMax),
       ecMin: parseNum(ecMin),
       ecMax: parseNum(ecMax),
+      maxTempC: parseNum(maxTemp),
       changeEveryDays: parseNum(change),
     }
     if (!name.trim()) return setError('Enter a name.')
     if (v.volumeL === undefined || v.volumeL <= 0) return setError('Enter the volume in litres.')
     if (v.phMin === undefined || v.phMax === undefined || v.phMin >= v.phMax) return setError('pH range: min must be below max.')
     if (v.ecMin === undefined || v.ecMax === undefined || v.ecMin >= v.ecMax) return setError('EC range: min must be below max.')
+    if (v.maxTempC === undefined || v.maxTempC < 10 || v.maxTempC > 40) return setError('Max water temperature: enter a number from 10 to 40 °C.')
     if (v.changeEveryDays === undefined || v.changeEveryDays <= 0) return setError('Enter how often the reservoir is changed.')
     const data = {
       name: name.trim(),
@@ -206,6 +210,7 @@ function ReservoirForm({ initial, onDone }: { initial?: Reservoir; onDone: () =>
       phMax: v.phMax,
       ecMin: v.ecMin,
       ecMax: v.ecMax,
+      maxTempC: v.maxTempC,
       changeEveryDays: Math.round(v.changeEveryDays),
       archived: initial?.archived ?? false,
     }
@@ -236,6 +241,9 @@ function ReservoirForm({ initial, onDone }: { initial?: Reservoir; onDone: () =>
           <input inputMode="decimal" value={ecMax} onChange={(e) => setEcMax(e.target.value)} />
         </Field>
       </div>
+      <Field label="Max water temperature (°C)" hint={`Warmer water is flagged as a root rot risk. ${MAX_WATER_TEMP_C} °C is the usual limit for lettuce.`}>
+        <input inputMode="decimal" value={maxTemp} onChange={(e) => setMaxTemp(e.target.value)} />
+      </Field>
       <Field label="Full change every (days)">
         <input inputMode="numeric" value={change} onChange={(e) => setChange(e.target.value)} />
       </Field>

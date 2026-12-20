@@ -6,7 +6,7 @@ import { db, type ActionType, type ReadingKind, type Reservoir } from '../db'
 import {
   formatDateTime,
   logReading,
-  MAX_WATER_TEMP_C,
+  maxWaterTemp,
   nextReadingKind,
   parseNum,
   READING_KIND_LABEL,
@@ -50,7 +50,7 @@ export function ReservoirDetail() {
       <h1>{reservoir.name}</h1>
       <p className="lead">
         {reservoir.volumeL} L · target pH {reservoir.phMin}–{reservoir.phMax} · EC {reservoir.ecMin}–{reservoir.ecMax}{' '}
-        mS/cm · water ≤ {MAX_WATER_TEMP_C} °C
+        mS/cm · water ≤ {maxWaterTemp(reservoir)} °C
       </p>
 
       <section className="card today-round">
@@ -75,7 +75,7 @@ export function ReservoirDetail() {
               max={reservoir.ecMax}
               digits={2}
             />
-            <TrendChart label="Water °C" readings={last30} pick={(r) => r.tempC} max={MAX_WATER_TEMP_C} />
+            <TrendChart label="Water °C" readings={last30} pick={(r) => r.tempC} max={maxWaterTemp(reservoir)} />
           </div>
           </>
         )}

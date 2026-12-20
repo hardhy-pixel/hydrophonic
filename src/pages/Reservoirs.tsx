@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
 import { useNow, useReadingDueHour } from '../hooks'
-import { formatDateTime, relativeDays, reservoirStatuses, toISODate } from '../logic'
+import { formatDateTime, maxWaterTemp, relativeDays, reservoirStatuses, toISODate } from '../logic'
 import { Badge, Empty } from '../ui'
 import { TodayRound } from '../TankReadings'
 
@@ -29,14 +29,14 @@ export function Reservoirs() {
               <span>
                 <strong>{res.name}</strong>{' '}
                 {issues.length > 0 ? (
-                  <Badge tone="bad">out of range</Badge>
+                  <Badge tone="bad">{issues.join(', ')}</Badge>
                 ) : !readToday ? (
                   <Badge tone={late ? 'warn' : 'muted'}>no reading today</Badge>
                 ) : (
                   <Badge tone="ok">ok</Badge>
                 )}
                 <small className="muted">
-                  Target pH {res.phMin}–{res.phMax} · EC {res.ecMin}–{res.ecMax}
+                  Target pH {res.phMin}–{res.phMax} · EC {res.ecMin}–{res.ecMax} · water ≤ {maxWaterTemp(res)} °C
                 </small>
                 {readToday ? (
                   <TodayRound res={res} first={firstToday} corrected={correctedToday} />
