@@ -2091,3 +2091,213 @@ button.small {
     grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
   }
 }
+
+/* Ready: one card per variety, with its batches */
+.ready-varieties {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.variety-card {
+  padding: 18px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+.variety-card.has-ready {
+  background: linear-gradient(160deg, var(--green-soft), var(--card) 55%);
+}
+
+.variety-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.variety-head h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  text-transform: capitalize;
+}
+
+.variety-head small {
+  color: var(--muted);
+}
+
+.variety-avail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 96px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.has-ready .variety-avail {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--card);
+}
+
+.variety-avail b {
+  font-size: 1.8rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.variety-avail small {
+  color: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.batch-cards {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.batch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+.batch-card:hover {
+  border-color: var(--green);
+  transform: translateY(-1px);
+}
+
+.batch-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.batch-card-head small {
+  color: var(--muted);
+}
+
+.batch-chip {
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--border);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.is-ready .batch-chip {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+/* Quantity bar: remaining, sold, damaged (2px gaps between parts) */
+.batch-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--border);
+}
+
+.batch-bar .seg {
+  flex-basis: 0;
+  min-width: 4px;
+}
+
+.seg.remaining,
+.dot.remaining {
+  background: var(--green);
+}
+
+.seg.sold,
+.dot.sold {
+  background: var(--blue);
+}
+
+.seg.damaged,
+.dot.damaged {
+  background: var(--red);
+}
+
+.batch-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.batch-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.batch-stats dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.batch-stats dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-stats .dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.batch-when {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.batch-card:hover .tank-go {
+  transform: translateX(3px);
+  color: var(--green);
+}
+
+@media (max-width: 420px) {
+  .batch-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Still growing: the plants left aren't sellable yet */
+.batch-card:not(.is-ready) .seg.remaining,
+.batch-card:not(.is-ready) .dot.remaining {
+  opacity: 0.45;
+}

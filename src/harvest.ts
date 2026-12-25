@@ -19,6 +19,9 @@ export interface InSystem {
   variety: Variety
   left: number
   readyDate: string
+  planted: number // plants put in the system
+  sold: number // heads cut for sale (grade A + B)
+  damaged: number // heads thrown away at harvest
 }
 
 /** Batches in the system with plants still to cut, soonest ready first. */
@@ -37,7 +40,19 @@ function inSystem(batches: Batch[], varieties: Variety[], harvests: Harvest[]): 
     .flatMap((batch) => {
       const variety = varieties.find((v) => v.id === batch.varietyId)
       const left = plantsLeft(batch, harvests)
-      return variety && left > 0 ? [{ batch, variety, left, readyDate: expectedHarvest(batch, variety) }] : []
+      if (!variety || left === 0) return []
+      const own = harvests.filter((h) => h.batchId === batch.id)
+      return [
+        {
+          batch,
+          variety,
+          left,
+          readyDate: expectedHarvest(batch, variety),
+          planted: plantsIn(batch),
+          sold: own.reduce((s, h) => s + h.gradeA + h.gradeB, 0),
+          damaged: own.reduce((s, h) => s + h.rejected, 0),
+        },
+      ]
     })
     .sort((a, b) => a.readyDate.localeCompare(b.readyDate) || a.batch.sowDate.localeCompare(b.batch.sowDate))
 }
