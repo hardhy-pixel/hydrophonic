@@ -223,6 +223,11 @@ export type ExpenseCategory =
 export interface FarmSettings extends SyncFields {
   id?: Id
   readingDueHour?: number // 0-23: a tank without a reading by this hour is flagged (default 10)
+  // Printed on invoices
+  invoiceName?: string // business name; unset = the farm's name
+  invoicePhone?: string
+  invoiceAddress?: string
+  invoiceNote?: string // e.g. bank account for transfers
 }
 
 /** Money spent on the farm (PRD FR-9). */

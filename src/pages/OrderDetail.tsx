@@ -129,6 +129,13 @@ export function OrderDetail() {
         </tfoot>
       </table>
       {order.notes && <p className="note">{order.notes}</p>}
+      {order.status !== 'cancelled' && (
+        <p>
+          <Link className="button" to={`/orders/${order.id}/invoice`}>
+            🧾 Invoice
+          </Link>
+        </p>
+      )}
 
       {isOpen(order) && (
         <Section title="Next step">

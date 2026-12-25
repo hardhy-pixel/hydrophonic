@@ -13,7 +13,7 @@ import {
   suggestedSmall,
   TYPICAL_HEAD_G,
 } from '../pricing'
-import { db, type GrowSystem, type Reservoir, type SystemType, type Variety, type VarietyType } from '../db'
+import { db, type FarmSettings, type GrowSystem, type Reservoir, type SystemType, type Variety, type VarietyType } from '../db'
 import { hourLabel, useReadingDueHour } from '../hooks'
 import { MAX_WATER_TEMP_C, maxWaterTemp, parseNum } from '../logic'
 import { useIsHelper } from '../sync'
@@ -48,6 +48,7 @@ export function Setup() {
         </Link>
       </p>
       <FarmSettingsSection />
+      <InvoiceDetails />
       <Varieties />
       <Reservoirs />
       <Systems />
@@ -531,6 +532,70 @@ function FormButtons({
         </button>
       )}
     </div>
+  )
+}
+
+/** What invoices show at the top and bottom. Shared by the farm; only owners can change it. */
+function InvoiceDetails() {
+  const helper = useIsHelper()
+  const settings = useLiveQuery(async () => (await db.settings.get('farm')) ?? null, [])
+  if (settings === undefined) return null
+  return <InvoiceDetailsForm key={settings?.updatedAt ?? 0} initial={settings ?? undefined} readOnly={helper} />
+}
+
+function InvoiceDetailsForm({ initial, readOnly }: { initial?: FarmSettings; readOnly: boolean }) {
+  const [name, setName] = useState(initial?.invoiceName ?? '')
+  const [phone, setPhone] = useState(initial?.invoicePhone ?? '')
+  const [address, setAddress] = useState(initial?.invoiceAddress ?? '')
+  const [note, setNote] = useState(initial?.invoiceNote ?? '')
+  const [saved, setSaved] = useState(false)
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    const cur = await db.settings.get('farm')
+    const clean = (t: string) => t.trim() || undefined
+    await db.settings.put({
+      ...cur,
+      id: 'farm',
+      invoiceName: clean(name),
+      invoicePhone: clean(phone),
+      invoiceAddress: clean(address),
+      invoiceNote: clean(note),
+    })
+    setSaved(true)
+    setTimeout(() => setSaved(false), 2000)
+  }
+
+  return (
+    <Section title="Invoice details">
+      <form className="card form" onSubmit={save}>
+        <p className="note">Printed on every invoice. Open an order and tap Invoice to make one.</p>
+        <div className="grid2">
+          <Field label="Business name" hint="Empty = your farm’s name">
+            <input value={name} disabled={readOnly} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field label="Phone">
+            <input inputMode="tel" value={phone} disabled={readOnly} onChange={(e) => setPhone(e.target.value)} />
+          </Field>
+        </div>
+        <Field label="Address">
+          <input value={address} disabled={readOnly} onChange={(e) => setAddress(e.target.value)} />
+        </Field>
+        <Field label="Note at the bottom" hint="e.g. bank account for transfers, or a thank-you">
+          <textarea rows={2} value={note} disabled={readOnly} onChange={(e) => setNote(e.target.value)} />
+        </Field>
+        {readOnly ? (
+          <p className="note">Set by the farm owner.</p>
+        ) : (
+          <div className="buttons">
+            <button type="submit" className="primary">
+              Save
+            </button>
+            {saved && <strong className="ok-text">Saved.</strong>}
+          </div>
+        )}
+      </form>
+    </Section>
   )
 }
 

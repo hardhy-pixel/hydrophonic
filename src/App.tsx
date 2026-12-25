@@ -28,6 +28,7 @@ const Expenses = page(() => import('./pages/Expenses'), 'Expenses')
 const Cloud = page(() => import('./pages/Cloud'), 'Cloud')
 const Setup = page(() => import('./pages/Setup'), 'Setup')
 const Gallery = page(() => import('./pages/Gallery'), 'Gallery')
+const Invoice = page(() => import('./pages/Invoice'), 'Invoice')
 
 function usePrefetchPages() {
   useEffect(() => {
@@ -77,6 +78,7 @@ export default function App() {
           <Route path="/orders/new" element={<OrderEdit />} />
           <Route path="/orders/:id" element={<OrderDetail />} />
           <Route path="/orders/:id/edit" element={<OrderEdit />} />
+          <Route path="/orders/:id/invoice" element={<Invoice />} />
           <Route path="/customers" element={<Customers />} />
           <Route path="/customers/:id" element={<CustomerDetail />} />
           <Route path="/report" element={<OwnerOnly><Report /></OwnerOnly>} />
