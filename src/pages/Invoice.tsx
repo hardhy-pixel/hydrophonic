@@ -64,6 +64,32 @@ export function Invoice() {
   const showPaid = delivered && paid !== undefined
   const due = showPaid ? Math.max(0, Math.round((total - paid) * 100) / 100) : total
 
+  // Delivery status for the bottom of the bill.
+  const pickup = order.fulfilment === 'pickup'
+  const place = !pickup && !walkIn && customer.address ? customer.address : undefined
+  const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  const delivery: { tone: 'ok' | 'wait' | 'off'; title: string; detail?: string } =
+    order.status === 'cancelled'
+      ? { tone: 'off', title: 'Order cancelled' }
+      : delivered
+        ? {
+            tone: 'ok',
+            title: pickup ? 'Picked up' : 'Delivered',
+            detail: [
+              order.deliveredAt ? `${longDate(order.deliveredAt.slice(0, 10))} at ${time(order.deliveredAt)}` : longDate(date),
+              place && `to ${place}`,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          }
+        : {
+            tone: 'wait',
+            title: `${pickup ? 'Pickup' : 'Delivery'} ${order.status === 'packed' ? 'packed and ready' : 'scheduled'}`,
+            detail: [`${pickup ? 'Collect on' : 'Arriving'} ${longDate(order.deliveryDate)}`, place && `to ${place}`]
+              .filter(Boolean)
+              .join(' · '),
+          }
+
   const text = [
     `${seller} — Invoice ${invoiceNo(order)}`,
     `Date: ${longDate(date)}`,
@@ -75,6 +101,7 @@ export function Invoice() {
     ),
     order.deliveryFee > 0 && `Delivery: ${amount(order.deliveryFee)}`,
     `Total: ${money(total)}`,
+    `${delivery.title}${delivery.detail ? ` · ${delivery.detail}` : ''}`,
     showPaid && (due > 0 ? `Balance due: ${money(due)}` : 'Paid in full. Thank you!'),
     settings?.invoiceNote,
   ]
@@ -136,7 +163,7 @@ export function Invoice() {
             <strong>{longDate(date)}</strong>
             <small>Order</small>
             <span>
-              #{order.no} · {order.fulfilment === 'pickup' ? 'Pickup' : 'Delivery'}
+              #{order.no}
             </span>
           </div>
         </section>
@@ -192,6 +219,17 @@ export function Invoice() {
           )}
         </div>
         </div>
+
+        <section className={`invoice-delivery ${delivery.tone}`}>
+          <span className="invoice-delivery-icon" aria-hidden="true">
+            {delivery.tone === 'ok' ? '✓' : delivery.tone === 'off' ? '✕' : '🚚'}
+          </span>
+          <div>
+            <small>{pickup ? 'Pickup status' : 'Delivery status'}</small>
+            <strong>{delivery.title}</strong>
+            {delivery.detail && <span>{delivery.detail}</span>}
+          </div>
+        </section>
 
         <footer className="invoice-foot">
           {settings?.invoiceNote && <p>{settings.invoiceNote}</p>}

@@ -2718,6 +2718,74 @@ button.small {
   opacity: 0.75;
 }
 
+/* Delivery status, at the bottom of the bill */
+.invoice-delivery {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 26px;
+  padding: 14px 16px;
+  border: 1px solid #cfe3cf;
+  border-left: 5px solid #2f7d32;
+  border-radius: 10px;
+  background: #f3f9f3;
+}
+
+.invoice-delivery.wait {
+  border-color: #f0dfb4;
+  border-left-color: #8a5a00;
+  background: #fffaf0;
+}
+
+.invoice-delivery.off {
+  border-color: #f2d0cc;
+  border-left-color: #b3261e;
+  background: #fdf3f2;
+}
+
+.invoice-delivery-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #2f7d32;
+  color: #fff;
+  font-weight: 800;
+}
+
+.wait .invoice-delivery-icon {
+  background: #fff3d6;
+}
+
+.off .invoice-delivery-icon {
+  background: #b3261e;
+}
+
+.invoice-delivery div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.invoice-delivery small {
+  color: #5f6b64;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.invoice-delivery strong {
+  font-size: 1.02rem;
+  color: #1d2420;
+}
+
+.invoice-delivery span:not(.invoice-delivery-icon) {
+  color: #5f6b64;
+}
+
 .invoice-foot {
   margin-top: 32px;
   padding-top: 14px;
@@ -2781,7 +2849,9 @@ button.small {
     box-shadow: none;
   }
 
-  .invoice-lines th {
+  .invoice-lines th,
+  .invoice-delivery,
+  .invoice-delivery-icon {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
