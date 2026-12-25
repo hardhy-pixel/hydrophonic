@@ -1,0 +1,86 @@
+import { Link } from 'react-router-dom'
+import type { Tone } from './ui'
+
+export interface BatchCounts {
+  planted: number
+  left: number
+  sold: number
+  damaged: number
+}
+
+/**
+ * One batch as a card: title, a stage chip, a bar and counts (remaining, sold, damaged, planted),
+ * and when it is ready. Used on the Ready and Batches pages. `sellable` keeps the remaining green bright.
+ */
+export function BatchCard({
+  to,
+  title,
+  meta,
+  chip,
+  tone,
+  counts,
+  sellable,
+  when,
+}: {
+  to: string
+  title: string
+  meta?: string
+  chip: string
+  tone: Tone
+  counts?: BatchCounts
+  sellable: boolean
+  when?: string
+}) {
+  return (
+    <Link className={`batch-card${sellable ? ' is-ready' : ''}`} to={to}>
+      <div className="batch-card-head">
+        <strong>{title}</strong>
+        {meta && <small>{meta}</small>}
+        <span className={`batch-chip chip-${tone}`}>{chip}</span>
+      </div>
+      {counts && (
+        <>
+          <div
+            className="batch-bar"
+            role="img"
+            aria-label={`${counts.left} remaining, ${counts.sold} sold, ${counts.damaged} damaged of ${counts.planted} planted`}
+          >
+            {counts.left > 0 && <span className="seg remaining" style={{ flexGrow: counts.left }} />}
+            {counts.sold > 0 && <span className="seg sold" style={{ flexGrow: counts.sold }} />}
+            {counts.damaged > 0 && <span className="seg damaged" style={{ flexGrow: counts.damaged }} />}
+          </div>
+          <dl className="batch-stats">
+            <div>
+              <dt>
+                <i className="dot remaining" /> Remaining
+              </dt>
+              <dd>{counts.left}</dd>
+            </div>
+            <div>
+              <dt>
+                <i className="dot sold" /> Sold
+              </dt>
+              <dd>{counts.sold}</dd>
+            </div>
+            <div>
+              <dt>
+                <i className="dot damaged" /> Damaged
+              </dt>
+              <dd>{counts.damaged}</dd>
+            </div>
+            <div>
+              <dt>Planted</dt>
+              <dd>{counts.planted}</dd>
+            </div>
+          </dl>
+        </>
+      )}
+      <div className="batch-when">
+        <span>{when}</span>
+        <span className="tank-go" aria-hidden="true">
+          ›
+        </span>
+      </div>
+    </Link>
+  )
+}

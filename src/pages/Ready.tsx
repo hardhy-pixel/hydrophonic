@@ -4,6 +4,7 @@ import { db } from '../db'
 import { batchesInSystem, readyByVariety } from '../harvest'
 import { useNow } from '../hooks'
 import { formatDate, relativeDays, toISODate } from '../logic'
+import { BatchCard } from '../BatchCard'
 import { Empty } from '../ui'
 import { QuickSale } from '../QuickSale'
 
@@ -62,56 +63,20 @@ export function Ready() {
                   const ready = readyDate <= today
                   return (
                     <li key={batch.id}>
-                      <Link className={`batch-card${ready ? ' is-ready' : ''}`} to={`/batches/${batch.id}`}>
-                        <div className="batch-card-head">
-                          <strong>{batch.no ? `Batch #${batch.no}` : 'Batch'}</strong>
-                          <small>{sysName(batch.systemId) ?? 'System'}</small>
-                          <span className="batch-chip">{ready ? 'Ready to sell' : 'Growing'}</span>
-                        </div>
-                        <div
-                          className="batch-bar"
-                          role="img"
-                          aria-label={`${left} remaining, ${sold} sold, ${damaged} damaged of ${planted} planted`}
-                        >
-                          {left > 0 && <span className="seg remaining" style={{ flexGrow: left }} />}
-                          {sold > 0 && <span className="seg sold" style={{ flexGrow: sold }} />}
-                          {damaged > 0 && <span className="seg damaged" style={{ flexGrow: damaged }} />}
-                        </div>
-                        <dl className="batch-stats">
-                          <div>
-                            <dt>
-                              <i className="dot remaining" /> Remaining
-                            </dt>
-                            <dd>{left}</dd>
-                          </div>
-                          <div>
-                            <dt>
-                              <i className="dot sold" /> Sold
-                            </dt>
-                            <dd>{sold}</dd>
-                          </div>
-                          <div>
-                            <dt>
-                              <i className="dot damaged" /> Damaged
-                            </dt>
-                            <dd>{damaged}</dd>
-                          </div>
-                          <div>
-                            <dt>Planted</dt>
-                            <dd>{planted}</dd>
-                          </div>
-                        </dl>
-                        <div className="batch-when">
-                          <span>
-                            {ready
-                              ? `Ready since ${formatDate(readyDate)}`
-                              : `Ready ${relativeDays(readyDate, today)} (${formatDate(readyDate)})`}
-                          </span>
-                          <span className="tank-go" aria-hidden="true">
-                            ›
-                          </span>
-                        </div>
-                      </Link>
+                      <BatchCard
+                        to={`/batches/${batch.id}`}
+                        title={batch.no ? `Batch #${batch.no}` : 'Batch'}
+                        meta={sysName(batch.systemId) ?? 'System'}
+                        chip={ready ? 'Ready to sell' : 'Growing'}
+                        tone={ready ? 'ok' : 'muted'}
+                        sellable={ready}
+                        counts={{ planted, left, sold, damaged }}
+                        when={
+                          ready
+                            ? `Ready since ${formatDate(readyDate)}`
+                            : `Ready ${relativeDays(readyDate, today)} (${formatDate(readyDate)})`
+                        }
+                      />
                     </li>
                   )
                 })}

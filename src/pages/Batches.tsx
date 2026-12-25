@@ -1,12 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { syncBatchTasks } from '../batchTasks'
 import { db, nextNo, type Batch, type Variety } from '../db'
 import { expectedHarvest, expectedTransplant, formatDate, isClosed, parseNum, relativeDays, stageLabel, todayISO } from '../logic'
 import { STAGE_TONE } from '../hooks'
+import { BatchCard } from '../BatchCard'
+import { plantsIn, plantsLeft } from '../harvest'
 import { LETTUCE_PRESETS, missingPresets } from '../lettuce'
-import { Badge, Empty, ErrorText, Field } from '../ui'
+import { Empty, ErrorText, Field } from '../ui'
 
 const LAST_VARIETY_KEY = 'leaflog.lastVarietyId'
 
@@ -14,9 +15,10 @@ export function Batches() {
   const batches = useLiveQuery(() => db.batches.toArray(), [])
   const varieties = useLiveQuery(() => db.varieties.toArray(), [])
   const systems = useLiveQuery(() => db.systems.toArray(), [])
+  const harvests = useLiveQuery(() => db.harvests.toArray(), [])
   const [tab, setTab] = useState<'active' | 'closed'>('active')
   const [adding, setAdding] = useState(false)
-  if (!batches || !varieties || !systems) return null
+  if (!batches || !varieties || !systems || !harvests) return null
 
   const today = todayISO()
   const variety = new Map(varieties.map((v) => [v.id!, v]))
@@ -53,29 +55,43 @@ export function Batches() {
       </div>
 
       {rows.length === 0 && <Empty>{tab === 'active' ? 'No active batches.' : 'No finished batches yet.'}</Empty>}
-      <ul className="list">
+      <ul className="batch-cards">
         {rows.map(({ b, v, harvest }) => {
           const label = stageLabel(b, v, today)
+          const own = harvests.filter((h) => h.batchId === b.id)
+          // Quantities once plants are in the system; a sown batch is still in plugs.
+          const counts =
+            b.stage === 'sown' || b.stage === 'failed'
+              ? undefined
+              : {
+                  planted: plantsIn(b),
+                  left: b.stage === 'finished' ? 0 : plantsLeft(b, harvests),
+                  sold: own.reduce((s, h) => s + h.gradeA + h.gradeB, 0),
+                  damaged: own.reduce((s, h) => s + h.rejected, 0),
+                }
+          const when = [
+            `${b.plants} plants sown ${formatDate(b.sowDate)}`,
+            b.stage === 'sown' && `transplant ${relativeDays(expectedTransplant(b, v), today)}`,
+            !isClosed(b) &&
+              (harvest <= today
+                ? `ready since ${formatDate(harvest)}`
+                : `ready ${relativeDays(harvest, today)} (${formatDate(harvest)})`),
+            b.stage === 'failed' && b.failReason,
+          ]
+            .filter(Boolean)
+            .join(' · ')
           return (
             <li key={b.id}>
-              <Link className="row" to={`/batches/${b.id}`}>
-                <span>
-                  <strong>
-                    #{b.no} {v.name}
-                  </strong>{' '}
-                  <Badge tone={STAGE_TONE[label]}>{label}</Badge>
-                  <small>
-                    {b.plants} plants · sown {formatDate(b.sowDate)}
-                    {b.systemId !== undefined && ` · ${systemName.get(b.systemId) ?? '?'}`}
-                  </small>
-                  <small>
-                    {b.stage === 'sown'
-                      ? `Transplant ${relativeDays(expectedTransplant(b, v), today)} · `
-                      : ''}
-                    {!isClosed(b) && `Ready to sell ${relativeDays(harvest, today)} (${formatDate(harvest)})`}
-                  </small>
-                </span>
-              </Link>
+              <BatchCard
+                to={`/batches/${b.id}`}
+                title={`#${b.no} ${v.name}`}
+                meta={b.systemId !== undefined ? (systemName.get(b.systemId) ?? '?') : undefined}
+                chip={label}
+                tone={STAGE_TONE[label]}
+                sellable={label === 'Ready to sell' || label === 'Selling'}
+                counts={counts}
+                when={when}
+              />
             </li>
           )
         })}

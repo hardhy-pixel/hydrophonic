@@ -803,17 +803,31 @@ button.link {
 
 /* ---------- Tabs ---------- */
 
+/* Segmented control */
 .tabs {
-  display: flex;
-  gap: 8px;
-  margin: 16px 0 12px;
+  display: inline-flex;
+  gap: 4px;
+  margin: 16px 0 14px;
+  padding: 4px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.tabs button {
+  min-height: 40px;
+  padding: 6px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
 }
 
 .tabs button[aria-selected='true'] {
-  border-color: var(--green);
   background: var(--green-soft);
   color: var(--green);
   font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--green);
 }
 
 /* ---------- Top bar: role, due tasks, new order, signed-in person ---------- */
@@ -2208,9 +2222,28 @@ button.small {
   white-space: nowrap;
 }
 
-.is-ready .batch-chip {
+.batch-chip.chip-ok {
   background: var(--green-soft);
   color: var(--green);
+}
+
+.batch-chip.chip-info {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.batch-chip.chip-warn {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.batch-chip.chip-bad {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.batch-card-head strong {
+  text-transform: capitalize;
 }
 
 /* Quantity bar: remaining, sold, damaged (2px gaps between parts) */
