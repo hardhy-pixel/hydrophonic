@@ -2,6 +2,17 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { LETTUCE_PRESETS } from '../lettuce'
+import { money } from '../orders'
+import {
+  costPerHead,
+  headWeight,
+  kgPrice,
+  SMALL_SHARE,
+  smallPrice,
+  suggestedKg,
+  suggestedSmall,
+  TYPICAL_HEAD_G,
+} from '../pricing'
 import { db, type GrowSystem, type Reservoir, type SystemType, type Variety, type VarietyType } from '../db'
 import { hourLabel, useReadingDueHour } from '../hooks'
 import { MAX_WATER_TEMP_C, maxWaterTemp, parseNum } from '../logic'
@@ -66,7 +77,8 @@ function Varieties() {
                 <strong>{v.name}</strong> {v.archived && <Badge>archived</Badge>}
                 <small>
                   {v.daysToTransplant} d to transplant · {v.daysToHarvest} d to harvest
-                  {v.pricePerHead > 0 && ` · ${v.pricePerHead} per head`}
+                  {v.pricePerHead > 0 &&
+                    ` · ${money(v.pricePerHead)} a head · small ${money(smallPrice(v))} · ${money(kgPrice(v))} a kg`}
                 </small>
               </span>
             </button>
@@ -83,7 +95,25 @@ function VarietyForm({ initial, onDone }: { initial?: Variety; onDone: () => voi
   const [toTransplant, setToTransplant] = useState(String(initial?.daysToTransplant ?? 14))
   const [toHarvest, setToHarvest] = useState(String(initial?.daysToHarvest ?? 35))
   const [price, setPrice] = useState(initial?.pricePerHead ? String(initial.pricePerHead) : '')
+  const [small, setSmall] = useState(initial?.priceSmall !== undefined ? String(initial.priceSmall) : '')
+  const [perKg, setPerKg] = useState(initial?.pricePerKg !== undefined ? String(initial.pricePerKg) : '')
+  const [weight, setWeight] = useState(initial?.headWeightG !== undefined ? String(initial.headWeightG) : '')
   const [error, setError] = useState('')
+  const cost = useLiveQuery(costPerHead, [])
+
+  // Suggestions follow what is typed: the normal price, and the head weight (or the type's usual one).
+  const draft: Variety = {
+    name,
+    type,
+    daysToTransplant: 0,
+    daysToHarvest: 0,
+    pricePerHead: parseNum(price) ?? 0,
+    headWeightG: parseNum(weight) || undefined,
+    archived: false,
+  }
+  const grams = headWeight(draft)
+  const sugSmall = suggestedSmall(draft)
+  const sugKg = suggestedKg(draft)
 
   // Picking a common lettuce from the list fills in its type and typical days.
   function pickName(value: string) {
@@ -103,7 +133,20 @@ function VarietyForm({ initial, onDone }: { initial?: Variety; onDone: () => voi
     if (!name.trim()) return setError('Enter a name.')
     if (daysToTransplant === undefined || daysToTransplant < 0) return setError('Enter days to transplant (0 or more).')
     if (daysToHarvest === undefined || daysToHarvest <= 0) return setError('Enter days until ready to sell (more than 0).')
+    const optional = (text: string, label: string) => {
+      if (text.trim() === '') return { ok: true as const, value: undefined }
+      const n = parseNum(text)
+      return n === undefined || n < 0 ? { ok: false as const, label } : { ok: true as const, value: n }
+    }
+    const sm = optional(small, 'small head price')
+    const kg = optional(perKg, 'price per kg')
+    const wt = optional(weight, 'head weight')
+    for (const x of [sm, kg, wt]) if (!x.ok) return setError(`Enter a number for the ${x.label}, or leave it empty.`)
+    if (wt.value !== undefined && (wt.value < 30 || wt.value > 2000)) return setError('Head weight should be between 30 and 2000 g.')
     const data = {
+      priceSmall: sm.value,
+      pricePerKg: kg.value,
+      headWeightG: wt.value,
       name: name.trim(),
       type,
       daysToTransplant: Math.round(daysToTransplant),
@@ -149,9 +192,46 @@ function VarietyForm({ initial, onDone }: { initial?: Variety; onDone: () => voi
           <input inputMode="numeric" value={toHarvest} onChange={(e) => setToHarvest(e.target.value)} />
         </Field>
       </div>
-      <Field label="Price per head (MVR)" hint="Optional. Used for orders and quick sales.">
-        <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
-      </Field>
+      <div className="price-box">
+        <div className="price-box-head">
+          <strong>Prices</strong>
+          <small>Used to start orders and quick sales; you can change any sale.</small>
+        </div>
+        <div className="grid2">
+          <Field label="Normal head (MVR)">
+            <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+          </Field>
+          <Field label="Average head weight (g)" hint={`Weigh a few heads. Empty = about ${TYPICAL_HEAD_G[type]} g for this type.`}>
+            <input
+              inputMode="numeric"
+              value={weight}
+              placeholder={String(TYPICAL_HEAD_G[type])}
+              onChange={(e) => setWeight(e.target.value)}
+            />
+          </Field>
+          <PriceField
+            label="Small head (MVR)"
+            value={small}
+            onChange={setSmall}
+            suggested={sugSmall}
+            why={`A small head is about ${Math.round(SMALL_SHARE * 100)}% of a normal one (≈ ${Math.round(grams * SMALL_SHARE)} g).`}
+          />
+          <PriceField
+            label="Per kg (MVR)"
+            value={perKg}
+            onChange={setPerKg}
+            suggested={sugKg}
+            why={`${Math.round((1000 / grams) * 10) / 10} heads of ${grams} g make 1 kg, so a kg earns the same as selling heads.`}
+          />
+        </div>
+        {cost !== undefined && (
+          <p className={`note${draft.pricePerHead > 0 && draft.pricePerHead < cost ? ' cost-warn' : ''}`}>
+            Your costs so far: about {money(cost)} per head ({money((cost * 1000) / grams)} per kg), from all expenses
+            ÷ all heads cut.
+            {draft.pricePerHead > 0 && draft.pricePerHead < cost && ' The normal price is below that.'}
+          </p>
+        )}
+      </div>
       <ErrorText>{error}</ErrorText>
       <FormButtons
         onCancel={onDone}
@@ -162,6 +242,42 @@ function VarietyForm({ initial, onDone }: { initial?: Variety; onDone: () => voi
         }}
       />
     </form>
+  )
+}
+
+/** An optional price with the suggested one shown, and a button to use it. */
+function PriceField({
+  label,
+  value,
+  onChange,
+  suggested,
+  why,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  suggested: number
+  why: string
+}) {
+  const using = value.trim() === ''
+  return (
+    <Field label={label}>
+      <input inputMode="decimal" value={value} placeholder={suggested ? String(suggested) : ''} onChange={(e) => onChange(e.target.value)} />
+      {suggested > 0 && (
+        <span className="suggest">
+          <span>
+            Suggested <b>{money(suggested)}</b>
+            {using && ' (used while empty)'}
+          </span>
+          {!using && Number(value) !== suggested && (
+            <button type="button" className="small" onClick={() => onChange(String(suggested))}>
+              Use
+            </button>
+          )}
+          <small>{why}</small>
+        </span>
+      )}
+    </Field>
   )
 }
 

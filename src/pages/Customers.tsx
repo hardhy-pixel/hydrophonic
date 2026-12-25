@@ -94,7 +94,7 @@ export function CustomerForm({
     if (!name.trim()) return setError('Enter a name.')
     let standing = initial?.standing
     if (standingOn) {
-      const items = fromDrafts(drafts)
+      const items = fromDrafts(drafts, activeVarieties)
       if (typeof items === 'string') return setError(`Standing order: ${items}`)
       const changed = !standing || standing.weekday !== weekday
       standing = {

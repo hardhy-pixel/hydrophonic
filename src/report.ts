@@ -1,6 +1,7 @@
 import { db, type CustomerType, type ExpenseCategory } from './db'
 import { toISODate } from './logic'
 import { orderHeads, orderTotal, round2 } from './orders'
+import { itemText } from './pricing'
 
 /** 'YYYY-MM' of a YYYY-MM-DD date. */
 export const monthOf = (isoDate: string) => isoDate.slice(0, 7)
@@ -172,7 +173,7 @@ export async function monthCsv(month: string): Promise<string> {
   }
   const rows: (string | number)[][] = [['type', 'date', 'who / category', 'detail', 'heads', 'amount (MVR)']]
   for (const o of orders.filter((o) => monthOf(o.deliveryDate) === month)) {
-    const detail = o.items.map((i) => `${i.qty} ${vName(i.varietyId)} ${i.grade} @ ${i.price}`).join('; ')
+    const detail = o.items.map((i) => `${itemText(i, vName(i.varietyId))} @ ${i.price}${i.unit === 'kg' ? '/kg' : ''}`).join('; ')
     rows.push(['sale', o.deliveryDate, cName(o.customerId), `#${o.no ?? ''} ${detail}`, orderHeads(o), orderTotal(o)])
   }
   for (const p of payments.filter((p) => monthOf(p.date) === month))

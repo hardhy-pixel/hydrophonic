@@ -21,7 +21,10 @@ export interface Variety extends SyncFields {
   type: VarietyType
   daysToTransplant: number // sowing (plugs/cubes) -> transplant into the system
   daysToHarvest: number // transplant -> harvest
-  pricePerHead: number
+  pricePerHead: number // normal head
+  priceSmall?: number // small head (grade B); unset = suggested from pricePerHead
+  pricePerKg?: number // sold loose by weight; unset = suggested from pricePerHead and head weight
+  headWeightG?: number // average normal head, grams; unset = typical for the type
   archived: boolean
 }
 
@@ -146,9 +149,11 @@ export type Fulfilment = 'delivery' | 'pickup'
 
 export interface OrderItem {
   varietyId: Id
-  grade: Grade
-  qty: number // heads
-  price: number // per head
+  grade: Grade // A = normal, B = small
+  qty: number // heads, or kg when unit is 'kg'
+  price: number // per head, or per kg
+  unit?: 'kg' // unset = heads
+  heads?: number // kg lines: estimated heads to cut
 }
 
 /** Saved once; the app creates the actual order each week (PRD FR-7). */

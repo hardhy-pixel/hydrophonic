@@ -6,6 +6,7 @@ import { formatDate, parseNum, todayISO } from '../logic'
 import { CUSTOMER_TYPES, PAY_LABEL, PAY_TONE, STATUS_LABEL } from '../labels'
 import { account, money, orderTotal, payStatus, reminderText, WEEKDAYS, whatsappLink } from '../orders'
 import { Badge, Empty, ErrorText, Field, Section } from '../ui'
+import { itemText } from '../pricing'
 import { useIsHelper } from '../sync'
 import { CustomerForm } from './Customers'
 
@@ -55,7 +56,7 @@ export function CustomerDetail() {
             <dd>
               {customer.standing?.active
                 ? `Every ${WEEKDAYS[customer.standing.weekday]} (${customer.standing.fulfilment}): ${customer.standing.items
-                    .map((i) => `${i.qty} × ${vName(i.varietyId)} ${i.grade}`)
+                    .map((i) => itemText(i, vName(i.varietyId)))
                     .join(', ')}`
                 : 'None'}
             </dd>

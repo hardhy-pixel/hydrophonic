@@ -87,7 +87,7 @@ export function OrderDetail() {
         <thead>
           <tr>
             <th>Lettuce</th>
-            <th className="num">Heads</th>
+            <th className="num">Qty</th>
             <th className="num">Price (MVR)</th>
             <th className="num">Amount (MVR)</th>
           </tr>
@@ -96,10 +96,15 @@ export function OrderDetail() {
           {order.items.map((i, k) => (
             <tr key={k}>
               <td>
-                {vName(i.varietyId)} {i.grade}
+                {vName(i.varietyId)}
+                {i.grade === 'B' && ' (small)'}
+                {i.unit === 'kg' && i.heads !== undefined && <small className="muted"> · about {i.heads} heads</small>}
               </td>
-              <td className="num">{i.qty}</td>
-              <td className="num">{amount(i.price)}</td>
+              <td className="num">{i.unit === 'kg' ? `${i.qty} kg` : i.qty}</td>
+              <td className="num">
+                {amount(i.price)}
+                {i.unit === 'kg' && '/kg'}
+              </td>
               <td className="num">{amount(i.qty * i.price)}</td>
             </tr>
           ))}

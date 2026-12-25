@@ -1,6 +1,7 @@
 import { syncBatchTasks } from './batchTasks'
 import { db, type Batch, type Grade, type Harvest, type Order, type Variety } from './db'
 import { addDays, expectedHarvest, isGrowing, todayISO } from './logic'
+import { itemHeads } from './pricing'
 
 // Lettuce is sold straight from the growing system when it is ready: there is no stock.
 // A batch's "plants left" are the plants put in the system minus the heads already cut.
@@ -167,7 +168,7 @@ export async function harvestForOrder(order: Order, varietyName: (id: string) =>
   for (const i of order.items) {
     const key = `${i.varietyId}-${i.grade}`
     const cur = need.get(key) ?? { varietyId: i.varietyId, grade: i.grade, qty: 0 }
-    cur.qty += i.qty
+    cur.qty += itemHeads(i)
     need.set(key, cur)
   }
   const cuts = new Map<string, { A: number; B: number }>()

@@ -1,12 +1,22 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { db, type Order, type PayMethod } from './db'
+import { db, type Grade, type Order, type OrderItem, type PayMethod } from './db'
 import type { ReadyLine } from './harvest'
 import { parseNum } from './logic'
 import { money, orderHeads, orderTotal, quickSale } from './orders'
+import { headsForKg, orderQtyText, unitPrice, type SaleUnit } from './pricing'
 import { useIsHelper } from './sync'
 import { ErrorText, Section } from './ui'
+
+type Mode = 'A' | 'B' | 'kg'
+const MODES: { value: Mode; label: string }[] = [
+  { value: 'A', label: 'Normal' },
+  { value: 'B', label: 'Small' },
+  { value: 'kg', label: 'Kg' },
+]
+const gradeOf = (m: Mode): Grade => (m === 'B' ? 'B' : 'A')
+const unitOf = (m: Mode): SaleUnit => (m === 'kg' ? 'kg' : 'head')
 
 const PAY: { value: PayMethod | ''; label: string }[] = [
   { value: 'cash', label: 'Cash' },
@@ -22,6 +32,7 @@ export function QuickSale({ lines, today }: { lines: ReadyLine[]; today: string 
   const helper = useIsHelper()
   const [qty, setQty] = useState<Record<string, string>>({})
   const [price, setPrice] = useState<Record<string, string>>({})
+  const [mode, setMode] = useState<Record<string, Mode>>({})
   const [buyer, setBuyer] = useState('')
   const [paid, setPaid] = useState<PayMethod | ''>('cash')
   const [error, setError] = useState('')
@@ -35,24 +46,37 @@ export function QuickSale({ lines, today }: { lines: ReadyLine[]; today: string 
   const sellable = lines.filter((l) => l.readyNow + l.thisWeek + l.later > 0)
   const rows = sellable.map((l) => {
     const id = l.variety.id!
+    const m = mode[id] ?? 'A'
     const q = parseNum(qty[id] ?? '') ?? 0
-    const p = parseNum(price[id] ?? '') ?? l.variety.pricePerHead
-    return { line: l, id, q, p }
+    const base = unitPrice(l.variety, gradeOf(m), unitOf(m))
+    const p = parseNum(price[id] ?? '') ?? base
+    const cut = m === 'kg' ? (q > 0 ? headsForKg(l.variety, 'A', q) : 0) : q
+    return { line: l, id, m, q, p, base, cut }
   })
-  const heads = rows.reduce((s, r) => s + r.q, 0)
+  const heads = rows.filter((r) => r.m !== 'kg').reduce((s, r) => s + r.q, 0)
+  const kgs = Math.round(rows.filter((r) => r.m === 'kg').reduce((s, r) => s + r.q, 0) * 100) / 100
   const total = rows.reduce((s, r) => s + r.q * r.p, 0)
+  const anything = heads > 0 || kgs > 0
+  const what = [heads > 0 && `${heads} head${heads === 1 ? '' : 's'}`, kgs > 0 && `${kgs} kg`].filter(Boolean).join(', ')
 
   async function sell(e: FormEvent) {
     e.preventDefault()
     setError('')
-    if (rows.some((r) => !Number.isInteger(r.q) || r.q < 0)) return setError('Heads must be whole numbers.')
+    if (rows.some((r) => r.q < 0 || (r.m !== 'kg' && !Number.isInteger(r.q)))) return setError('Heads must be whole numbers.')
     if (rows.some((r) => r.p < 0)) return setError('Price can’t be negative.')
-    if (heads === 0) return setError('Enter how many heads you are selling.')
+    if (!anything) return setError('Enter how many heads (or kg) you are selling.')
     setBusy(true)
     try {
       const order = await quickSale(
         {
-          items: rows.filter((r) => r.q > 0).map((r) => ({ varietyId: r.id, grade: 'A', qty: r.q, price: r.p })),
+          items: rows
+            .filter((r) => r.q > 0)
+            .map(
+              (r): OrderItem =>
+                r.m === 'kg'
+                  ? { varietyId: r.id, grade: 'A', unit: 'kg', qty: Math.round(r.q * 100) / 100, price: r.p, heads: r.cut }
+                  : { varietyId: r.id, grade: gradeOf(r.m), qty: r.q, price: r.p },
+            ),
           buyer,
           paid: helper ? undefined : paid || undefined,
         },
@@ -60,6 +84,7 @@ export function QuickSale({ lines, today }: { lines: ReadyLine[]; today: string 
       )
       setDone(order)
       setQty({})
+      setPrice({})
       setBuyer('')
     } catch (err) {
       setError((err as Error).message)
@@ -77,24 +102,47 @@ export function QuickSale({ lines, today }: { lines: ReadyLine[]; today: string 
       <form className="card form quick-sale" onSubmit={sell}>
         <p className="note">For a buyer here now. The heads are cut from ready batches first.</p>
         <div className="qs-rows">
-          {rows.map(({ line, id, q }) => (
+          {rows.map(({ line, id, m, q, base, cut }) => {
+            const step = m === 'kg' ? 0.5 : 1
+            return (
             <div key={id} className="qs-row">
               <span className="qs-name">
                 <strong>{line.variety.name}</strong>
-                <small>{line.readyNow} ready now</small>
+                <small>
+                  {line.readyNow} ready now
+                  {m === 'kg' && q > 0 && ` · about ${cut} heads`}
+                </small>
+              </span>
+              <span className="qs-mode" role="radiogroup" aria-label={`Sell ${line.variety.name} as`}>
+                {MODES.map((x) => (
+                  <button
+                    key={x.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={m === x.value}
+                    className={m === x.value ? 'chosen' : ''}
+                    onClick={() => {
+                      setMode({ ...mode, [id]: x.value })
+                      setPrice(Object.fromEntries(Object.entries(price).filter(([k]) => k !== id)))
+                      if (x.value !== 'kg' && !Number.isInteger(q)) setQty({ ...qty, [id]: String(Math.round(q)) })
+                    }}
+                  >
+                    {x.label}
+                  </button>
+                ))}
               </span>
               <label className="qs-field">
-                <span>Heads</span>
+                <span>{m === 'kg' ? 'Kg' : 'Heads'}</span>
                 <span className="stepper">
                   <button
                     type="button"
                     aria-label={`One less ${line.variety.name}`}
-                    onClick={() => setQty({ ...qty, [id]: String(Math.max(0, q - 1)) })}
+                    onClick={() => setQty({ ...qty, [id]: String(Math.max(0, q - step)) })}
                   >
                     −
                   </button>
                   <input
-                    inputMode="numeric"
+                    inputMode={m === 'kg' ? 'decimal' : 'numeric'}
                     value={qty[id] ?? ''}
                     placeholder="0"
                     onChange={(e) => setQty({ ...qty, [id]: e.target.value })}
@@ -102,22 +150,23 @@ export function QuickSale({ lines, today }: { lines: ReadyLine[]; today: string 
                   <button
                     type="button"
                     aria-label={`One more ${line.variety.name}`}
-                    onClick={() => setQty({ ...qty, [id]: String(q + 1) })}
+                    onClick={() => setQty({ ...qty, [id]: String(q + step) })}
                   >
                     +
                   </button>
                 </span>
               </label>
               <label className="qs-field qs-price">
-                <span>Price each (MVR)</span>
+                <span>{m === 'kg' ? 'Price per kg (MVR)' : 'Price each (MVR)'}</span>
                 <input
                   inputMode="decimal"
-                  value={price[id] ?? String(line.variety.pricePerHead)}
+                  value={price[id] ?? String(base)}
                   onChange={(e) => setPrice({ ...price, [id]: e.target.value })}
                 />
               </label>
             </div>
-          ))}
+            )
+          })}
         </div>
 
         <label className="field">
@@ -147,14 +196,14 @@ export function QuickSale({ lines, today }: { lines: ReadyLine[]; today: string 
         <ErrorText>{error}</ErrorText>
         {done && (
           <p className="ok-text" role="status">
-            Sold {orderHeads(done)} heads for {money(orderTotal(done))}
+            Sold {orderQtyText(done.items)} for {money(orderTotal(done))}
             {!helper && (paid ? ` (${paid})` : ' (not paid yet)')}.{' '}
             <Link to={`/orders/${done.id}`}>Order #{done.no}</Link>
           </p>
         )}
         <div className="buttons">
-          <button type="submit" className="primary" disabled={busy || heads === 0}>
-            {heads === 0 ? 'Sell' : `Sell ${heads} head${heads === 1 ? '' : 's'} · ${money(total)}`}
+          <button type="submit" className="primary" disabled={busy || !anything}>
+            {anything ? `Sell ${what} · ${money(total)}` : 'Sell'}
           </button>
         </div>
       </form>
@@ -172,7 +221,7 @@ export function QuickSale({ lines, today }: { lines: ReadyLine[]; today: string 
                   <Link className="row" to={`/orders/${o.id}`}>
                     <span>
                       <strong>
-                        #{o.no} · {orderHeads(o)} heads · {money(orderTotal(o))}
+                        #{o.no} · {orderQtyText(o.items)} · {money(orderTotal(o))}
                       </strong>
                       <small>
                         {new Date(o.deliveredAt ?? o.createdAt).toLocaleTimeString(undefined, {

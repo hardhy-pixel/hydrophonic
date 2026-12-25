@@ -82,12 +82,12 @@ function OrderForm({
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [error, setError] = useState('')
 
-  const preview = fromDrafts(drafts)
+  const preview = fromDrafts(drafts, varieties)
   const previewTotal = typeof preview === 'string' ? undefined : orderTotal({ items: preview, deliveryFee: parseNum(fee) ?? 0 })
 
   async function save(e: FormEvent) {
     e.preventDefault()
-    const items = fromDrafts(drafts)
+    const items = fromDrafts(drafts, varieties)
     if (typeof items === 'string') return setError(items)
     const deliveryFee = fee.trim() === '' ? 0 : parseNum(fee)
     if (deliveryFee === undefined || deliveryFee < 0) return setError('Delivery fee must be a number.')

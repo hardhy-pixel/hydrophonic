@@ -4,6 +4,7 @@ import { db, type Photo } from '../db'
 import { formatDate, formatDateTime, toISODate } from '../logic'
 import { addPhotos, galleryOrder, removePhoto, setPhotoDescription } from '../photos'
 import { displayName, photoFile, useSession } from '../sync'
+import { ZoomImage } from '../ZoomImage'
 import { Empty, ErrorText } from '../ui'
 
 interface Picked {
@@ -12,7 +13,10 @@ interface Picked {
   description: string
 }
 
+const LAYOUT_KEY = 'leafy.galleryLayout'
+
 /** Farm photos, newest first, grouped by the day they were added. */
+
 export function Gallery() {
   const photos = useLiveQuery(() => db.photos.toArray().then((all) => all.sort(galleryOrder)), [])
   const session = useSession()
@@ -20,6 +24,13 @@ export function Gallery() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
+  const [layout, setLayoutState] = useState<'grid' | 'large'>(() =>
+    localStorage.getItem(LAYOUT_KEY) === 'large' ? 'large' : 'grid',
+  )
+  const setLayout = (l: 'grid' | 'large') => {
+    localStorage.setItem(LAYOUT_KEY, l)
+    setLayoutState(l)
+  }
 
   function pick(e: ChangeEvent<HTMLInputElement>) {
     const files = [...(e.target.files ?? [])].filter((f) => f.type.startsWith('image/'))
@@ -111,10 +122,26 @@ export function Gallery() {
         <Empty>No photos yet. Tap “+ Add photos” to take one or choose from your phone.</Empty>
       )}
 
+      {photos.length > 0 && (
+        <div className="gallery-toolbar">
+          <span className="muted">
+            {photos.length} photo{photos.length === 1 ? '' : 's'} · tap one to view and zoom
+          </span>
+          <div className="tabs" role="tablist" aria-label="Gallery view">
+            <button role="tab" aria-selected={layout === 'grid'} onClick={() => setLayout('grid')}>
+              Grid
+            </button>
+            <button role="tab" aria-selected={layout === 'large'} onClick={() => setLayout('large')}>
+              Large
+            </button>
+          </div>
+        </div>
+      )}
+
       {days.map(({ day, list }) => (
         <section key={day} className="gallery-day">
           <h2>{dayLabel(day)}</h2>
-          <ul className="gallery-grid">
+          <ul className={`gallery-grid${layout === 'large' ? ' large' : ''}`}>
             {list.map((p) => (
               <li key={p.id}>
                 <button type="button" className="gallery-tile" onClick={() => setOpenId(p.id!)}>
@@ -219,9 +246,17 @@ function Viewer({
           </button>
         </span>
       </div>
-      <div className="viewer-image">
-        <img src={src} alt={photo.description ?? 'Farm photo'} width={photo.width} height={photo.height} />
-      </div>
+      <ZoomImage
+        key={id}
+        src={src}
+        alt={photo.description ?? 'Farm photo'}
+        width={photo.width}
+        height={photo.height}
+        onSwipe={(dir) => {
+          if (dir === 'left' && older) go(older)
+          if (dir === 'right' && newer) go(newer)
+        }}
+      />
       {loaded && !full.url && (
         <p className="note viewer-note">
           Showing the small preview: the full photo isn’t on this device yet. It appears once you’re online and

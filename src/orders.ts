@@ -1,6 +1,7 @@
 import { db, nextNo, type Customer, type Order, type OrderItem, type PayMethod, type Payment } from './db'
 import { syncBatchTasks } from './batchTasks'
 import { batchesInSystem, harvestForOrder, unharvestOrder } from './harvest'
+import { itemHeads } from './pricing'
 import { addDays, todayISO } from './logic'
 
 export const round2 = (n: number) => Math.round(n * 100) / 100
@@ -28,7 +29,7 @@ export function weekdayOf(iso: string): number {
 export const orderTotal = (o: Pick<Order, 'items' | 'deliveryFee'>) =>
   round2(o.items.reduce((s, i) => s + i.qty * i.price, 0) + (o.deliveryFee || 0))
 
-export const orderHeads = (o: Pick<Order, 'items'>) => o.items.reduce((s, i) => s + i.qty, 0)
+export const orderHeads = (o: Pick<Order, 'items'>) => o.items.reduce((s, i) => s + itemHeads(i), 0)
 
 export const isOpen = (o: Order) => o.status === 'confirmed' || o.status === 'packed'
 
@@ -248,7 +249,7 @@ export async function supplyCheck(today: string): Promise<SupplyLine[]> {
     if (!l) line.set(id, (l = { varietyId: id, needed: 0, readyNow: 0, coming: 0, short: 0 }))
     return l
   }
-  for (const o of orders.filter(isOpen)) for (const i of o.items) get(i.varietyId).needed += i.qty
+  for (const o of orders.filter(isOpen)) for (const i of o.items) get(i.varietyId).needed += itemHeads(i)
   if (line.size === 0) return []
   for (const b of inSystem) {
     if (!line.has(b.variety.id!)) continue

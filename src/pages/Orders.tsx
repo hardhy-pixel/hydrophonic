@@ -7,6 +7,7 @@ import { useIsHelper } from '../sync'
 import { PAY_LABEL, PAY_TONE, STATUS_LABEL } from '../labels'
 import { addDays, daysBetween, formatDate, relativeDays, toISODate } from '../logic'
 import { allAccounts, ensureStandingOrders, isOpen, money, orderHeads, orderTotal, payStatus, supplyCheck } from '../orders'
+import { itemText } from '../pricing'
 import { Badge, Empty, Section } from '../ui'
 
 type Tab = 'upcoming' | 'unpaid' | 'past'
@@ -107,7 +108,7 @@ export function Orders() {
                           </strong>{' '}
                           <Badge tone={o.status === 'packed' ? 'ok' : 'info'}>{STATUS_LABEL[o.status]}</Badge>
                           <small>
-                            {o.items.map((i) => `${i.qty} × ${vName(i.varietyId)} ${i.grade}`).join(', ')}
+                            {o.items.map((i) => itemText(i, vName(i.varietyId))).join(', ')}
                           </small>
                           <small>
                             {o.fulfilment === 'pickup' ? 'Pickup' : 'Delivery'} · {money(orderTotal(o))}
