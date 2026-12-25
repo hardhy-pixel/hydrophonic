@@ -5,6 +5,7 @@ import { syncBatchTasks } from '../batchTasks'
 import { db, nextNo, type Batch, type Variety } from '../db'
 import { expectedHarvest, expectedTransplant, formatDate, isClosed, parseNum, relativeDays, stageLabel, todayISO } from '../logic'
 import { STAGE_TONE } from '../hooks'
+import { LETTUCE_PRESETS, missingPresets } from '../lettuce'
 import { Badge, Empty, ErrorText, Field } from '../ui'
 
 const LAST_VARIETY_KEY = 'leaflog.lastVarietyId'
@@ -34,17 +35,12 @@ export function Batches() {
     <div className="page">
       <div className="section-head">
         <h1>Batches</h1>
-        {!adding && activeVarieties.length > 0 && (
+        {!adding && (
           <button className="primary" onClick={() => setAdding(true)}>
             + New batch
           </button>
         )}
       </div>
-      {activeVarieties.length === 0 && (
-        <Empty>
-          Add a variety in <Link to="/setup">Setup</Link> before sowing a batch.
-        </Empty>
-      )}
       {adding && <NewBatchForm varieties={activeVarieties} onDone={() => setAdding(false)} />}
 
       <div className="tabs" role="tablist">
@@ -90,8 +86,12 @@ export function Batches() {
 
 function NewBatchForm({ varieties, onDone }: { varieties: Variety[]; onDone: () => void }) {
   const remembered = localStorage.getItem(LAST_VARIETY_KEY)
+  const presets = missingPresets(varieties)
+  // A value is a variety id, or "preset:<key>" for a lettuce the farm hasn't added yet.
   const [varietyId, setVarietyId] = useState<string>(
-    varieties.some((v) => v.id === remembered) ? remembered! : varieties[0].id!,
+    varieties.some((v) => v.id === remembered)
+      ? remembered!
+      : (varieties[0]?.id ?? `preset:${presets[0]?.key ?? LETTUCE_PRESETS[0].key}`),
   )
   const [sowDate, setSowDate] = useState(todayISO())
   const [plants, setPlants] = useState('')
@@ -99,7 +99,21 @@ function NewBatchForm({ varieties, onDone }: { varieties: Variety[]; onDone: () 
   const [notes, setNotes] = useState('')
   const [error, setError] = useState('')
 
-  const v = varieties.find((x) => x.id === varietyId)!
+  const preset = varietyId.startsWith('preset:')
+    ? LETTUCE_PRESETS.find((p) => `preset:${p.key}` === varietyId)
+    : undefined
+  // New varieties start at the price the farm uses most; change it in Setup.
+  const usualPrice = mostCommon(varieties.map((x) => x.pricePerHead).filter((p) => p > 0)) ?? 0
+  const v: Variety = preset
+    ? {
+        name: preset.name,
+        type: preset.type,
+        daysToTransplant: preset.daysToTransplant,
+        daysToHarvest: preset.daysToHarvest,
+        pricePerHead: usualPrice,
+        archived: false,
+      }
+    : varieties.find((x) => x.id === varietyId)!
   const preview: Batch = { varietyId, sowDate, plants: 0, stage: 'sown', createdAt: '' }
 
   async function save(e: FormEvent) {
@@ -107,9 +121,10 @@ function NewBatchForm({ varieties, onDone }: { varieties: Variety[]; onDone: () 
     const n = parseNum(plants)
     if (n === undefined || n <= 0) return setError('Enter the number of plants sown.')
     if (!sowDate) return setError('Enter the sowing date.')
+    const chosenId = preset ? await db.varieties.add({ ...v }) : varietyId
     const id = await db.batches.add({
       no: await nextNo('batches'),
-      varietyId,
+      varietyId: chosenId!,
       sowDate,
       plants: Math.round(n),
       seedLot: seedLot.trim() || undefined,
@@ -118,19 +133,32 @@ function NewBatchForm({ varieties, onDone }: { varieties: Variety[]; onDone: () 
       createdAt: new Date().toISOString(),
     })
     await syncBatchTasks(id!)
-    localStorage.setItem(LAST_VARIETY_KEY, String(varietyId))
+    localStorage.setItem(LAST_VARIETY_KEY, String(chosenId))
     onDone()
   }
 
   return (
     <form className="card form" onSubmit={save}>
-      <Field label="Variety">
+      <Field label="Variety" hint={preset ? 'New — added to your varieties when you save. Change days and price in Setup.' : undefined}>
         <select value={varietyId} onChange={(e) => setVarietyId(e.target.value)}>
-          {varieties.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name}
-            </option>
-          ))}
+          {varieties.length > 0 && (
+            <optgroup label="Your varieties">
+              {varieties.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {presets.length > 0 && (
+            <optgroup label="More lettuce">
+              {presets.map((p) => (
+                <option key={p.key} value={`preset:${p.key}`}>
+                  {p.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
       </Field>
       <div className="grid2">
@@ -164,4 +192,10 @@ function NewBatchForm({ varieties, onDone }: { varieties: Variety[]; onDone: () 
       </div>
     </form>
   )
+}
+
+function mostCommon(values: number[]): number | undefined {
+  const counts = new Map<number, number>()
+  for (const x of values) counts.set(x, (counts.get(x) ?? 0) + 1)
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0]
 }

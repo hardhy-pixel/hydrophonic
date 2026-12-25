@@ -2072,3 +2072,22 @@ button.small {
     font-size: 1.2rem;
   }
 }
+
+.tank-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tank-name small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* Tanks page: cards side by side on wide screens */
+@media (min-width: 900px) {
+  .page > .tank-cards {
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  }
+}

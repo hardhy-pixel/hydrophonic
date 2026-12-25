@@ -9,22 +9,20 @@ import {
   formatDate,
   formatDateTime,
   isClosed,
-  maxWaterTemp,
   relativeDays,
   reservoirStatuses,
   todayISO,
   toISODate,
 } from '../logic'
-import { hourLabel, useNow, useReadingDueHour } from '../hooks'
+import { useNow, useReadingDueHour } from '../hooks'
 import { Logo } from '../Logo'
 import { SyncLine } from '../SyncLine'
+import { TankCard } from '../TankCard'
 import { SendTasksPanel } from '../TeamWhatsApp'
 import { useIsHelper, useSyncState } from '../sync'
 import { allAccounts, ensureStandingOrders, isOpen, money, orderHeads } from '../orders'
 import { batchesInSystem, readyByVariety } from '../harvest'
 import { Badge, Empty, ErrorText, Section } from '../ui'
-
-type TankMetric = { label: string; value?: number; unit?: string; target: string; off?: string }
 
 export function Home() {
   const helper = useIsHelper()
@@ -61,51 +59,6 @@ export function Home() {
   const laterTasks = tasks.length - weekTasks.length
   const late = now.getHours() >= dueHour
   const variety = new Map(varieties.map((v) => [v.id!, v]))
-
-  // One card per tank: green when today's reading is in range, red when it isn't (or is late).
-  const tankLines = statuses.map((s) => {
-    const r = s.latest
-    const res = s.res
-    const maxT = maxWaterTemp(res)
-    const metrics: TankMetric[] = [
-      {
-        label: 'pH',
-        value: r?.ph,
-        target: `${res.phMin}–${res.phMax}`,
-        off: r?.ph === undefined ? undefined : r.ph < res.phMin ? 'Low' : r.ph > res.phMax ? 'High' : undefined,
-      },
-      {
-        label: 'EC',
-        value: r?.ec,
-        target: `${res.ecMin}–${res.ecMax}`,
-        off: r?.ec === undefined ? undefined : r.ec < res.ecMin ? 'Low' : r.ec > res.ecMax ? 'High' : undefined,
-      },
-      {
-        label: 'Water',
-        value: r?.tempC,
-        unit: '°C',
-        target: `≤ ${maxT}`,
-        off: r?.tempC !== undefined && r.tempC > maxT ? 'Too warm' : undefined,
-      },
-    ]
-    const tone: 'ok' | 'bad' | 'warn' = !s.readToday ? (late ? 'bad' : 'warn') : s.issues.length ? 'bad' : 'ok'
-    const pill = !s.readToday
-      ? late
-        ? 'Reading overdue'
-        : `Read by ${hourLabel(dueHour)}`
-      : s.issues.length
-        ? s.issues.length === 1
-          ? '1 out of range'
-          : `${s.issues.length} out of range`
-        : 'All in range'
-    const when = r
-      ? s.readToday
-        ? `Read today at ${new Date(r.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`
-        : `Last read ${formatDateTime(r.at)}`
-      : 'No readings yet'
-    const change = s.changeDue && s.changeDue <= today ? `Full change due ${relativeDays(s.changeDue, today)}` : undefined
-    return { res, tone, pill, metrics: r ? metrics : [], stale: !s.readToday, when, change }
-  })
 
   // Batch milestones in the next 7 days
   const coming = batches
@@ -184,35 +137,9 @@ export function Home() {
       <Section title="Nutrient solution">
         {statuses.length === 0 && <Empty>No reservoirs yet.</Empty>}
         <ul className="tank-cards">
-          {tankLines.map((t) => (
-            <li key={t.res.id}>
-              <Link className={`tank-card tone-${t.tone}`} to={`/reservoirs/${t.res.id}`}>
-                <div className="tank-card-head">
-                  <strong>{t.res.name}</strong>
-                  <span className="tank-pill">
-                    <span aria-hidden="true">{t.tone === 'ok' ? '✓' : '!'}</span> {t.pill}
-                  </span>
-                </div>
-                {t.metrics.length > 0 && (
-                  <div className={`tank-metrics${t.stale ? ' stale' : ''}`}>
-                    {t.metrics.map((m) => (
-                      <div key={m.label} className={`tank-metric${m.off && !t.stale ? ' off' : ''}`}>
-                        <small>{m.label}</small>
-                        <b>
-                          {m.value ?? '—'}
-                          {m.value !== undefined && m.unit && <span className="unit"> {m.unit}</span>}
-                        </b>
-                        <small>{m.off ? `${m.off} · ${m.target}` : m.target}</small>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="tank-card-foot">
-                  <span>{t.when}</span>
-                  {t.change && <span className="tank-change">{t.change}</span>}
-                  <span className="tank-go" aria-hidden="true">›</span>
-                </div>
-              </Link>
+          {statuses.map((st) => (
+            <li key={st.res.id}>
+              <TankCard status={st} today={today} dueHour={dueHour} late={late} />
             </li>
           ))}
         </ul>

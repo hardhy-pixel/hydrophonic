@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { LETTUCE_PRESETS } from '../lettuce'
 import { db, type GrowSystem, type Reservoir, type SystemType, type Variety, type VarietyType } from '../db'
 import { hourLabel, useReadingDueHour } from '../hooks'
 import { MAX_WATER_TEMP_C, maxWaterTemp, parseNum } from '../logic'
@@ -84,6 +85,17 @@ function VarietyForm({ initial, onDone }: { initial?: Variety; onDone: () => voi
   const [price, setPrice] = useState(initial?.pricePerHead ? String(initial.pricePerHead) : '')
   const [error, setError] = useState('')
 
+  // Picking a common lettuce from the list fills in its type and typical days.
+  function pickName(value: string) {
+    setName(value)
+    const p = LETTUCE_PRESETS.find((x) => x.name === value)
+    if (p && !initial) {
+      setType(p.type)
+      setToTransplant(String(p.daysToTransplant))
+      setToHarvest(String(p.daysToHarvest))
+    }
+  }
+
   async function save(e: FormEvent) {
     e.preventDefault()
     const daysToTransplant = parseNum(toTransplant)
@@ -107,7 +119,18 @@ function VarietyForm({ initial, onDone }: { initial?: Variety; onDone: () => voi
   return (
     <form className="card form" onSubmit={save}>
       <Field label="Name">
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Green butterhead" autoFocus />
+        <input
+          value={name}
+          onChange={(e) => pickName(e.target.value)}
+          placeholder="e.g. Green butterhead"
+          list="lettuce-presets"
+          autoFocus
+        />
+        <datalist id="lettuce-presets">
+          {LETTUCE_PRESETS.map((p) => (
+            <option key={p.key} value={p.name} />
+          ))}
+        </datalist>
       </Field>
       <Field label="Type">
         <select value={type} onChange={(e) => setType(e.target.value as VarietyType)}>
