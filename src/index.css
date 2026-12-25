@@ -1896,46 +1896,179 @@ button.small {
   justify-content: flex-start;
 }
 
-/* Today: one line per tank, coloured by its readings */
-.tank-line > span {
+/* Today: one card per tank, coloured by its readings */
+.tank-cards {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tank-card {
+  --tone: var(--green);
+  --tone-soft: var(--green-soft);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px 14px 22px;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: inherit;
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+  transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+
+.tank-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--tone);
+}
+
+.tank-card:hover {
+  border-color: var(--tone);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.12);
+  transform: translateY(-1px);
+}
+
+.tank-card.tone-bad {
+  --tone: var(--red);
+  --tone-soft: var(--red-soft);
+}
+
+.tank-card.tone-warn {
+  --tone: var(--amber);
+  --tone-soft: var(--amber-soft);
+}
+
+.tank-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tank-card-head strong {
+  font-size: 1.1rem;
+  letter-spacing: 0.01em;
+}
+
+.tank-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--tone-soft);
+  color: var(--tone);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tank-pill > span {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--tone);
+  color: var(--card);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.tank-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tank-metric {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid transparent;
 }
 
-.tank-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 2px;
-  border-radius: 50%;
-  vertical-align: 0.05em;
+.tank-metric small {
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 
-.alert-ok .tank-dot {
-  background: var(--green);
+.tank-metric small:first-child {
+  letter-spacing: 0.04em;
+  font-weight: 600;
 }
 
-.alert-bad .tank-dot {
-  background: var(--red);
+.tank-metric b {
+  font-size: 1.45rem;
+  font-weight: 650;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
 }
 
-.alert-warn .tank-dot {
-  background: var(--amber);
-}
-
-.tank-status {
+.tank-metric .unit {
+  font-size: 0.85rem;
   font-weight: 500;
+  color: var(--muted);
 }
 
-.alert-ok .tank-status {
-  color: var(--green);
+.tank-metric.off {
+  background: var(--red-soft);
+  border-color: var(--red);
 }
 
-.alert-bad .tank-status {
+.tank-metric.off b,
+.tank-metric.off small:last-child {
   color: var(--red);
 }
 
+.tank-metrics.stale .tank-metric b {
+  color: var(--muted);
+}
+
+.tank-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 .tank-change {
-  color: var(--amber) !important;
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.tank-go {
+  margin-left: auto;
+  font-size: 1.3rem;
+  line-height: 1;
+  transition: transform 0.15s;
+}
+
+.tank-card:hover .tank-go {
+  transform: translateX(3px);
+  color: var(--tone);
+}
+
+@media (max-width: 400px) {
+  .tank-metric {
+    padding: 8px 10px;
+  }
+
+  .tank-metric b {
+    font-size: 1.2rem;
+  }
 }
