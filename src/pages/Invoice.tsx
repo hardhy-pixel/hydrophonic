@@ -161,10 +161,6 @@ export function Invoice() {
           <div>
             <small>Date</small>
             <strong>{longDate(date)}</strong>
-            <small>Order</small>
-            <span>
-              #{order.no}
-            </span>
           </div>
         </section>
 
