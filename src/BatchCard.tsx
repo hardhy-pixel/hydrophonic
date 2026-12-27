@@ -22,6 +22,7 @@ export function BatchCard({
   tone,
   counts,
   sellable,
+  varieties,
   when,
 }: {
   to: string
@@ -32,6 +33,8 @@ export function BatchCard({
   tone: Tone
   counts?: BatchCounts
   sellable: boolean
+  /** For a batch with several varieties: each one with its plants left. */
+  varieties?: { name: string; count: number; closed?: boolean }[]
   when?: string
 }) {
   return (
@@ -44,6 +47,16 @@ export function BatchCard({
         {meta && <small>{meta}</small>}
         <span className={`batch-chip chip-${tone}`}>{chip}</span>
       </div>
+      {varieties && (
+        <ul className="batch-varieties">
+          {varieties.map((x) => (
+            <li key={x.name} className={x.closed ? 'closed' : undefined}>
+              <span>{x.name}</span>
+              <b>{x.count}</b>
+            </li>
+          ))}
+        </ul>
+      )}
       {counts && (
         <>
           <div

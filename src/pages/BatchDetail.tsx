@@ -2,7 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { batchTaskId, syncBatchTasks } from '../batchTasks'
-import { db, type Batch, type GrowSystem, type ObservationType, type Reservoir } from '../db'
+import { db, type Batch, type GrowSystem, type Harvest, type ObservationType, type Reservoir, type Variety } from '../db'
+import { groupKey, groupOf, leadRow, rowCounts, sumCounts } from '../batchGroups'
+import { LeafMark } from '../Logo'
 import {
   expectedHarvest,
   expectedTransplant,
@@ -34,13 +36,16 @@ const OBS_TYPES: { value: ObservationType; label: string }[] = [
 export function BatchDetail() {
   const id = useParams().id!
   const batch = useLiveQuery(() => db.batches.get(id), [id])
-  const variety = useLiveQuery(async () => (batch ? db.varieties.get(batch.varietyId) : undefined), [batch?.varietyId])
+  const varieties = useLiveQuery(() => db.varieties.toArray(), [])
   const systems = useLiveQuery(() => db.systems.toArray(), [])
   const allBatches = useLiveQuery(() => db.batches.toArray(), [])
   const reservoirs = useLiveQuery(() => db.reservoirs.toArray(), [])
+  const harvests = useLiveQuery(() => db.harvests.toArray(), [])
+  // Notes and checks belong to the batch's first row, so a batch with several varieties has one list.
+  const obsId = batch ? groupKey(batch) : id
   const observations = useLiveQuery(
-    () => db.observations.where('batchId').equals(id).reverse().sortBy('date'),
-    [id],
+    () => db.observations.where('batchId').equals(obsId).reverse().sortBy('date'),
+    [obsId],
   )
 
   if (batch === undefined && allBatches !== undefined && !allBatches.some((b) => b.id === id)) {
@@ -52,12 +57,22 @@ export function BatchDetail() {
       </div>
     )
   }
-  if (!batch || !variety || !systems || !allBatches || !reservoirs || !observations) return null
+  if (!batch || !varieties || !systems || !allBatches || !reservoirs || !observations || !harvests) return null
+
+  const rows = groupOf(batch, allBatches)
+  const main = rows[0]
+  const mixed = rows.length > 1
+  const vOf = (b: Batch) => varieties.find((v) => v.id === b.varietyId)
+  const variety = vOf(main)
+  if (!variety) return null
 
   const today = todayISO()
-  const label = stageLabel(batch, variety, today)
-  const system = systems.find((s) => s.id === batch.systemId)
+  const lead = leadRow(rows)
+  const label = stageLabel(lead, vOf(lead) ?? variety, today)
+  const system = systems.find((s) => s.id === lead.systemId)
   const reservoir = reservoirs.find((r) => r.id === system?.reservoirId)
+  const plantsSown = rows.reduce((s, b) => s + b.plants, 0)
+  const sitesUsed = rows.reduce((s, b) => s + (b.plantSitesUsed ?? 0), 0)
 
   return (
     <div className="page">
@@ -65,49 +80,55 @@ export function BatchDetail() {
         <Link to="/batches">← Batches</Link>
       </p>
       <h1>
-        #{batch.no} {variety.name} <Badge tone={STAGE_TONE[label]}>{label}</Badge>
+        {mixed ? `#${main.no} · ${rows.length} varieties` : `#${main.no} ${variety.name}`}{' '}
+        <Badge tone={STAGE_TONE[label]}>{label}</Badge>
       </h1>
-      {!isClosed(batch) && <ChangeVariety batch={batch} current={variety} />}
-      <VarietyPhoto variety={variety} />
+      {!mixed && !isClosed(main) && <ChangeVariety batch={main} current={variety} />}
+      {!mixed && <VarietyPhoto variety={variety} />}
+      {mixed && <VarietyTable rows={rows} varieties={varieties} harvests={harvests} today={today} />}
       <dl className="facts">
         <dt>Plants</dt>
-        <dd>{batch.plants}</dd>
+        <dd>{plantsSown}</dd>
         <dt>Sown</dt>
-        <dd>{formatDate(batch.sowDate)}</dd>
+        <dd>{formatDate(main.sowDate)}</dd>
         <dt>Transplanted</dt>
         <dd>
-          {batch.transplantDate
-            ? `${formatDate(batch.transplantDate)} into ${system?.name ?? '?'} (${batch.plantSitesUsed} sites)`
-            : `expected ${formatDate(expectedTransplant(batch, variety))}`}
+          {main.transplantDate
+            ? `${formatDate(main.transplantDate)} into ${systems.find((s) => s.id === main.systemId)?.name ?? '?'} (${sitesUsed} sites)`
+            : `expected ${formatDate(expectedTransplant(main, variety))}`}
         </dd>
-        <dt>Ready to sell</dt>
-        <dd>
-          {formatDate(expectedHarvest(batch, variety))}
-          {batch.expectedHarvestOverride ? ' (adjusted)' : ' (expected)'}
-        </dd>
-        {batch.seedLot && (
+        {!mixed && (
           <>
-            <dt>Seed lot</dt>
-            <dd>{batch.seedLot}</dd>
+            <dt>Ready to sell</dt>
+            <dd>
+              {formatDate(expectedHarvest(main, variety))}
+              {main.expectedHarvestOverride ? ' (adjusted)' : ' (expected)'}
+            </dd>
           </>
         )}
-        {batch.failReason && (
+        {main.seedLot && (
+          <>
+            <dt>Seed lot</dt>
+            <dd>{main.seedLot}</dd>
+          </>
+        )}
+        {lead.failReason && (
           <>
             <dt>Failed</dt>
-            <dd>{batch.failReason}</dd>
+            <dd>{lead.failReason}</dd>
           </>
         )}
       </dl>
-      {batch.notes && <p className="note">{batch.notes}</p>}
+      {main.notes && <p className="note">{main.notes}</p>}
 
-      <StageActions batch={batch} systems={systems} allBatches={allBatches} />
+      <StageActions rows={rows} varieties={varieties} systems={systems} allBatches={allBatches} />
 
-      <BatchTasks batchId={id} />
+      <BatchTasks batchId={main.id!} />
 
-      <HarvestList batch={batch} />
+      <HarvestList rows={rows} varieties={varieties} harvests={harvests} />
 
       <Section title="Observations">
-        <ObservationForm batchId={id} />
+        <ObservationForm batchId={obsId} />
         {observations.length === 0 && <Empty>Nothing logged yet.</Empty>}
         <ul className="list">
           {observations.map((o) => (
@@ -121,70 +142,146 @@ export function BatchDetail() {
         </ul>
       </Section>
 
-      {reservoir && batch.transplantDate && <ReservoirHistory batch={batch} reservoir={reservoir} />}
+      {reservoir && lead.transplantDate && <ReservoirHistory batch={lead} reservoir={reservoir} />}
     </div>
   )
 }
 
-function StageActions({ batch, systems, allBatches }: { batch: Batch; systems: GrowSystem[]; allBatches: Batch[] }) {
+/** A batch with several varieties: plants of each, with the batch total. */
+function VarietyTable({ rows, varieties, harvests, today }: { rows: Batch[]; varieties: Variety[]; harvests: Harvest[]; today: string }) {
+  const per = rows.map((b) => ({ b, v: varieties.find((v) => v.id === b.varietyId)!, c: rowCounts(b, harvests) }))
+  const total = sumCounts(per.map((p) => p.c))
+  return (
+    <div className="variety-table-wrap">
+      <table className="variety-table">
+        <thead>
+          <tr>
+            <th scope="col">Variety</th>
+            <th scope="col">Planted</th>
+            <th scope="col">Left</th>
+            <th scope="col">Sold</th>
+            <th scope="col">Damaged</th>
+          </tr>
+        </thead>
+        <tbody>
+          {per.map(({ b, v, c }) => {
+            const ready = expectedHarvest(b, v)
+            return (
+              <tr key={b.id} className={isClosed(b) ? 'closed' : undefined}>
+                <th scope="row">
+                  <span className="vt-name">
+                    <span className="vt-photo">{v.photo ? <img src={v.photo} alt="" /> : <LeafMark size={22} />}</span>
+                    <span>
+                      {v.name}
+                      <small>
+                        {b.stage === 'finished'
+                          ? 'Finished'
+                          : b.stage === 'failed'
+                            ? 'Failed'
+                            : ready <= today
+                              ? 'Ready now'
+                              : `Ready ${formatDate(ready)}`}
+                      </small>
+                    </span>
+                  </span>
+                </th>
+                <td>{c.planted}</td>
+                <td>{c.left}</td>
+                <td>{c.sold}</td>
+                <td>{c.damaged}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">Batch total</th>
+            <td>{total.planted}</td>
+            <td>{total.left}</td>
+            <td>{total.sold}</td>
+            <td>{total.damaged}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  )
+}
+
+function StageActions({
+  rows,
+  varieties,
+  systems,
+  allBatches,
+}: {
+  rows: Batch[]
+  varieties: Variety[]
+  systems: GrowSystem[]
+  allBatches: Batch[]
+}) {
   const [mode, setMode] = useState<'none' | 'transplant' | 'harvest' | 'fail' | 'adjust'>('none')
-  if (isClosed(batch)) return null
-  const id = batch.id!
+  const open = rows.filter((b) => !isClosed(b))
+  if (open.length === 0) return null
+  const sown = open.filter((b) => b.stage === 'sown')
+  const growing = open.filter((b) => b.stage === 'transplanted' || b.stage === 'harvesting')
+  const all = rows.length > 1 ? ' (all varieties)' : ''
 
   return (
     <Section title="Next step">
       {mode === 'none' && (
         <div className="buttons">
-          {batch.stage === 'sown' && (
+          {sown.length > 0 && (
             <button className="primary" onClick={() => setMode('transplant')}>
               Transplant into a system
             </button>
           )}
-          {(batch.stage === 'transplanted' || batch.stage === 'harvesting') && (
+          {growing.length > 0 && (
             <button className="primary" onClick={() => setMode('harvest')}>
               Log heads sold or cut
             </button>
           )}
-          {batch.stage === 'harvesting' && (
+          {open.some((b) => b.stage === 'harvesting') && (
             <button
               onClick={async () => {
-                await db.batches.update(id, { stage: 'finished' })
-                await syncBatchTasks(id)
+                for (const b of open.filter((x) => x.stage !== 'sown')) await db.batches.update(b.id!, { stage: 'finished' })
+                await syncBatchTasks(rows[0].id!)
               }}
             >
-              Finish batch (frees plant sites)
+              Finish batch{all} (frees plant sites)
             </button>
           )}
-          {batch.stage !== 'sown' && <button onClick={() => setMode('adjust')}>Adjust ready-to-sell date</button>}
+          {growing.length > 0 && <button onClick={() => setMode('adjust')}>Adjust ready-to-sell date</button>}
           <button className="quiet" onClick={() => setMode('fail')}>
             Mark failed
           </button>
         </div>
       )}
-      {mode === 'transplant' && (
-        <TransplantForm batch={batch} systems={systems} allBatches={allBatches} onDone={() => setMode('none')} />
+      {/* Each form shows only while it has varieties to act on: saving changes the lists. */}
+      {mode === 'transplant' && sown.length > 0 && (
+        <TransplantForm rows={sown} systems={systems} allBatches={allBatches} onDone={() => setMode('none')} />
       )}
-      {mode === 'harvest' && <HarvestForm batch={batch} onDone={() => setMode('none')} />}
-      {mode === 'fail' && <FailForm id={id} onDone={() => setMode('none')} />}
-      {mode === 'adjust' && <AdjustHarvestForm batch={batch} onDone={() => setMode('none')} />}
+      {mode === 'harvest' && growing.length > 0 && <HarvestForm rows={growing} varieties={varieties} onDone={() => setMode('none')} />}
+      {mode === 'fail' && <FailForm rows={open} onDone={() => setMode('none')} />}
+      {mode === 'adjust' && growing.length > 0 && <AdjustHarvestForm rows={growing} onDone={() => setMode('none')} />}
     </Section>
   )
 }
 
 function TransplantForm({
-  batch,
+  rows,
   systems,
   allBatches,
   onDone,
 }: {
-  batch: Batch
+  rows: Batch[]
   systems: GrowSystem[]
   allBatches: Batch[]
   onDone: () => void
 }) {
+  const batch = rows[0]
+  const plants = rows.reduce((s, b) => s + b.plants, 0)
   const options = systems.filter((s) => !s.archived).map((s) => ({ s, free: freeSites(s, allBatches, batch.id) }))
   const [systemId, setSystemId] = useState(options.find((o) => o.free > 0)?.s.id ?? options[0]?.s.id ?? '')
-  const [sites, setSites] = useState(String(batch.plants))
+  const [sites, setSites] = useState(String(plants))
   const [date, setDate] = useState(todayISO())
   const [error, setError] = useState('')
 
@@ -204,12 +301,14 @@ function TransplantForm({
     if (n === undefined || n <= 0) return setError('Enter the plant sites used.')
     if (n > chosen.free) return setError(`${chosen.s.name} has only ${chosen.free} free sites.`)
     if (!date || date < batch.sowDate) return setError('Transplant date must be on or after the sowing date.')
-    await db.batches.update(batch.id!, {
-      stage: 'transplanted',
-      systemId,
-      plantSitesUsed: Math.round(n),
-      transplantDate: date,
-    })
+    // Several varieties share the sites by how many plants each has; the last takes the rounding.
+    const total = Math.round(n)
+    let given = 0
+    for (const [i, b] of rows.entries()) {
+      const share = i === rows.length - 1 ? total - given : Math.round((total * b.plants) / plants)
+      given += share
+      await db.batches.update(b.id!, { stage: 'transplanted', systemId, plantSitesUsed: share, transplantDate: date })
+    }
     await syncBatchTasks(batch.id!)
     onDone()
   }
@@ -246,7 +345,9 @@ function TransplantForm({
   )
 }
 
-function HarvestForm({ batch, onDone }: { batch: Batch; onDone: () => void }) {
+function HarvestForm({ rows, varieties, onDone }: { rows: Batch[]; varieties: Variety[]; onDone: () => void }) {
+  const [rowId, setRowId] = useState(rows[0].id!)
+  const batch = rows.find((b) => b.id === rowId) ?? rows[0]
   const [date, setDate] = useState(todayISO())
   const [a, setA] = useState('')
   const [b, setB] = useState('')
@@ -268,6 +369,17 @@ function HarvestForm({ batch, onDone }: { batch: Batch; onDone: () => void }) {
 
   return (
     <form className="card form" onSubmit={save}>
+      {rows.length > 1 && (
+        <Field label="Variety">
+          <select value={rowId} onChange={(e) => setRowId(e.target.value)}>
+            {rows.map((b) => (
+              <option key={b.id} value={b.id}>
+                {varieties.find((v) => v.id === b.varietyId)?.name ?? '?'}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       <div className="grid3">
         <Field label="Grade A">
           <input inputMode="numeric" value={a} onChange={(e) => setA(e.target.value)} autoFocus />
@@ -289,7 +401,7 @@ function HarvestForm({ batch, onDone }: { batch: Batch; onDone: () => void }) {
       </Field>
       <label className="check">
         <input type="checkbox" checked={finish} onChange={(e) => setFinish(e.target.checked)} />
-        Last cut: finish this batch and free its plant sites
+        Last cut: finish {rows.length > 1 ? 'this variety' : 'this batch'} and free its plant sites
       </label>
       <p className="note">
         For heads sold or thrown away outside an order. Delivering an order logs its harvest by itself.
@@ -340,26 +452,35 @@ function BatchTasks({ batchId }: { batchId: string }) {
   )
 }
 
-function HarvestList({ batch }: { batch: Batch }) {
-  const harvests = useLiveQuery(() => db.harvests.where('batchId').equals(batch.id!).sortBy('date'), [batch.id])
+function HarvestList({ rows, varieties, harvests: all }: { rows: Batch[]; varieties: Variety[]; harvests: Harvest[] }) {
   const [error, setError] = useState('')
-  if (!harvests || harvests.length === 0) return null
+  const ids = new Set(rows.map((b) => b.id))
+  const harvests = all.filter((h) => ids.has(h.batchId)).sort((a, b) => a.date.localeCompare(b.date))
+  if (harvests.length === 0) return null
+  const mixed = rows.length > 1
+  const nameOf = (batchId: string) =>
+    varieties.find((v) => v.id === rows.find((b) => b.id === batchId)?.varietyId)?.name ?? '?'
+  const plants = rows.reduce((s, b) => s + b.plants, 0)
+  const growing = rows.filter((b) => b.stage === 'transplanted' || b.stage === 'harvesting')
   const sold = harvests.reduce((s, h) => s + h.gradeA + h.gradeB, 0)
   const rej = harvests.reduce((s, h) => s + h.rejected, 0)
   return (
     <Section title="Heads sold or cut">
       <p>
-        <strong>{sold}</strong> sellable heads, {rej} rejected · yield {Math.round((sold / batch.plants) * 100)}% of{' '}
-        {batch.plants} plants
-        {(batch.stage === 'transplanted' || batch.stage === 'harvesting') &&
-          ` · ${plantsLeft(batch, harvests)} of ${plantsIn(batch)} still in the system`}
+        <strong>{sold}</strong> sellable heads, {rej} rejected · yield {Math.round((sold / plants) * 100)}% of {plants}{' '}
+        plants
+        {growing.length > 0 &&
+          ` · ${growing.reduce((s, b) => s + plantsLeft(b, all), 0)} of ${growing.reduce((s, b) => s + plantsIn(b), 0)} still in the system`}
       </p>
       <ErrorText>{error}</ErrorText>
       <ul className="list">
         {harvests.map((h) => (
           <li key={h.id} className="row static">
             <span>
-              <strong>{formatDate(h.date)}</strong>
+              <strong>
+                {formatDate(h.date)}
+                {mixed && ` · ${nameOf(h.batchId)}`}
+              </strong>
               <small>
                 A {h.gradeA} · B {h.gradeB} · rejected {h.rejected}
                 {h.rejectReason && ` (${h.rejectReason})`}
@@ -387,12 +508,12 @@ function HarvestList({ batch }: { batch: Batch }) {
   )
 }
 
-function FailForm({ id, onDone }: { id: string; onDone: () => void }) {
+function FailForm({ rows, onDone }: { rows: Batch[]; onDone: () => void }) {
   const [reason, setReason] = useState('')
   async function save(e: FormEvent) {
     e.preventDefault()
-    await db.batches.update(id, { stage: 'failed', failReason: reason.trim() || 'No reason given' })
-    await syncBatchTasks(id)
+    for (const b of rows) await db.batches.update(b.id!, { stage: 'failed', failReason: reason.trim() || 'No reason given' })
+    await syncBatchTasks(rows[0].id!)
     onDone()
   }
   return (
@@ -412,12 +533,12 @@ function FailForm({ id, onDone }: { id: string; onDone: () => void }) {
   )
 }
 
-function AdjustHarvestForm({ batch, onDone }: { batch: Batch; onDone: () => void }) {
-  const [date, setDate] = useState(batch.expectedHarvestOverride ?? '')
+function AdjustHarvestForm({ rows, onDone }: { rows: Batch[]; onDone: () => void }) {
+  const [date, setDate] = useState(rows[0].expectedHarvestOverride ?? '')
   async function save(e: FormEvent) {
     e.preventDefault()
-    await db.batches.update(batch.id!, { expectedHarvestOverride: date || undefined })
-    await syncBatchTasks(batch.id!)
+    for (const b of rows) await db.batches.update(b.id!, { expectedHarvestOverride: date || undefined })
+    await syncBatchTasks(rows[0].id!)
     onDone()
   }
   return (

@@ -31,8 +31,8 @@ function dueAt(date: string): string {
   return new Date(y, m - 1, d, DUE_HOUR).toISOString()
 }
 
-export function batchSchedule(b: Batch, v: Variety): BatchStep[] {
-  const name = `#${b.no ?? ''} ${v.name}`
+export function batchSchedule(b: Batch, v: Variety, label?: string): BatchStep[] {
+  const name = `#${b.no ?? ''} ${label ?? v.name}`
   const transplant = b.transplantDate ?? expectedTransplant(b, v)
   const harvest = expectedHarvest(b, v)
   const steps: BatchStep[] = []
@@ -69,20 +69,31 @@ const STEP_LEVEL: Record<StepStage, number> = { sown: 0, transplanted: 1 }
  */
 export async function syncBatchTasks(batchId: string, { createOnly = false } = {}): Promise<void> {
   await db.transaction('rw', db.batches, db.varieties, db.tasks, async () => {
-    const b = await db.batches.get(batchId)
+    let b = await db.batches.get(batchId)
+    // A batch with several varieties keeps one schedule, on its first row.
+    if (b?.group && b.group !== b.id) {
+      if (!createOnly) {
+        const own = await db.tasks.where('id').startsWith(batchTaskId(batchId, '')).toArray()
+        await db.tasks.bulkDelete(own.filter((t) => !t.doneAt).map((t) => t.id!))
+      }
+      batchId = b.group
+      b = await db.batches.get(batchId)
+    }
     const v = b && (await db.varieties.get(b.varietyId))
     if (!b || !v) return
+    const rows = b.group ? await db.batches.filter((x) => x.group === b!.group).toArray() : [b]
+    const open = rows.filter((x) => !isClosed(x))
     const existing = new Map(
       (await db.tasks.where('id').startsWith(batchTaskId(batchId, '')).toArray()).map((t) => [t.id!, t]),
     )
-    if (isClosed(b)) {
+    if (open.length === 0) {
       if (!createOnly) await db.tasks.bulkDelete([...existing.values()].filter((t) => !t.doneAt).map((t) => t.id!))
       return
     }
-    const level = LEVEL[b.stage]
+    const level = Math.min(...open.map((x) => LEVEL[x.stage]))
     const today = todayISO()
     const now = new Date().toISOString()
-    for (const s of batchSchedule(b, v)) {
+    for (const s of batchSchedule(b, v, rows.length > 1 ? `(${rows.length} varieties)` : undefined)) {
       const id = batchTaskId(batchId, s.step)
       const task = existing.get(id)
       const stepLevel = STEP_LEVEL[s.stage]

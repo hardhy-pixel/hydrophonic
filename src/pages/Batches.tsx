@@ -1,11 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { syncBatchTasks } from '../batchTasks'
-import { db, nextNo, type Batch, type Variety } from '../db'
+import { db, nextNo, uuid, type Batch, type Variety } from '../db'
 import { expectedHarvest, expectedTransplant, formatDate, isClosed, parseNum, relativeDays, stageLabel, todayISO } from '../logic'
 import { STAGE_TONE } from '../hooks'
 import { BatchCard } from '../BatchCard'
-import { plantsIn, plantsLeft } from '../harvest'
+import { groupBatches, leadRow, rowCounts, sumCounts } from '../batchGroups'
 import { LETTUCE_PRESETS, missingPresets } from '../lettuce'
 import { Empty, ErrorText, Field } from '../ui'
 
@@ -23,13 +23,23 @@ export function Batches() {
   const today = todayISO()
   const variety = new Map(varieties.map((v) => [v.id!, v]))
   const systemName = new Map(systems.map((s) => [s.id!, s.name]))
-  const rows = batches
-    .filter((b) => (tab === 'active' ? !isClosed(b) : isClosed(b)))
-    .flatMap((b) => {
-      const v = variety.get(b.varietyId)
-      return v ? [{ b, v, harvest: expectedHarvest(b, v) }] : []
+  // A batch is open while any of its varieties is still open.
+  const cards = groupBatches(batches.filter((b) => variety.has(b.varietyId)))
+    .filter((rows) => (tab === 'active' ? rows.some((b) => !isClosed(b)) : rows.every(isClosed)))
+    .map((rows) => {
+      const open = rows.filter((b) => !isClosed(b))
+      const harvest = (open.length ? open : rows).map((b) => expectedHarvest(b, variety.get(b.varietyId)!)).sort()[0]
+      return { rows, harvest }
     })
-    .sort((x, y) => (tab === 'active' ? x.harvest.localeCompare(y.harvest) : y.b.sowDate.localeCompare(x.b.sowDate)))
+    .sort((x, y) => (tab === 'active' ? x.harvest.localeCompare(y.harvest) : y.rows[0].sowDate.localeCompare(x.rows[0].sowDate)))
+
+  // Plants of each variety across all open batches (in the system, or still in plugs).
+  const growing = new Map<string, number>()
+  for (const b of batches.filter((x) => !isClosed(x) && variety.has(x.varietyId))) {
+    growing.set(b.varietyId, (growing.get(b.varietyId) ?? 0) + rowCounts(b, harvests).left)
+  }
+  const growingList = [...growing].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
+  const growingTotal = growingList.reduce((s, [, n]) => s + n, 0)
 
   const activeVarieties = varieties.filter((v) => !v.archived)
 
@@ -54,43 +64,68 @@ export function Batches() {
         </button>
       </div>
 
-      {rows.length === 0 && <Empty>{tab === 'active' ? 'No active batches.' : 'No finished batches yet.'}</Empty>}
+      {tab === 'active' && growingList.length > 0 && (
+        <section className="growing-now" aria-label="Growing now by variety">
+          <h2>Growing now</h2>
+          <ul>
+            {growingList.map(([id, n]) => (
+              <li key={id}>
+                <span>{variety.get(id)!.name}</span>
+                <b>{n}</b>
+              </li>
+            ))}
+            <li className="total">
+              <span>Total</span>
+              <b>{growingTotal}</b>
+            </li>
+          </ul>
+        </section>
+      )}
+
+      {cards.length === 0 && <Empty>{tab === 'active' ? 'No active batches.' : 'No finished batches yet.'}</Empty>}
       <ul className="batch-cards">
-        {rows.map(({ b, v, harvest }) => {
-          const label = stageLabel(b, v, today)
-          const own = harvests.filter((h) => h.batchId === b.id)
+        {cards.map(({ rows, harvest }) => {
+          const main = rows[0]
+          const lead = leadRow(rows)
+          const v = variety.get(main.varietyId)!
+          const label = stageLabel(lead, variety.get(lead.varietyId)!, today)
+          const per = rows.map((b) => ({ b, v: variety.get(b.varietyId)!, c: rowCounts(b, harvests) }))
+          const total = sumCounts(per.map((p) => p.c))
+          const plantsSown = rows.reduce((s, b) => s + b.plants, 0)
           // Quantities once plants are in the system; a sown batch is still in plugs.
-          const counts =
-            b.stage === 'sown' || b.stage === 'failed'
-              ? undefined
-              : {
-                  planted: plantsIn(b),
-                  left: b.stage === 'finished' ? 0 : plantsLeft(b, harvests),
-                  sold: own.reduce((s, h) => s + h.gradeA + h.gradeB, 0),
-                  damaged: own.reduce((s, h) => s + h.rejected, 0),
-                }
+          const inSystem = rows.some((b) => b.stage !== 'sown' && b.stage !== 'failed')
           const when = [
-            `${b.plants} plants sown ${formatDate(b.sowDate)}`,
-            b.stage === 'sown' && `transplant ${relativeDays(expectedTransplant(b, v), today)}`,
-            !isClosed(b) &&
+            `${plantsSown} plants sown ${formatDate(main.sowDate)}`,
+            lead.stage === 'sown' && `transplant ${relativeDays(expectedTransplant(main, v), today)}`,
+            rows.some((b) => !isClosed(b)) &&
               (harvest <= today
                 ? `ready since ${formatDate(harvest)}`
                 : `ready ${relativeDays(harvest, today)} (${formatDate(harvest)})`),
-            b.stage === 'failed' && b.failReason,
+            lead.stage === 'failed' && lead.failReason,
           ]
             .filter(Boolean)
             .join(' · ')
+          const mixed = rows.length > 1
           return (
-            <li key={b.id}>
+            <li key={main.id}>
               <BatchCard
-                to={`/batches/${b.id}`}
-                title={`#${b.no} ${v.name}`}
-                photo={v.photo ?? null}
-                meta={b.systemId !== undefined ? (systemName.get(b.systemId) ?? '?') : undefined}
+                to={`/batches/${main.id}`}
+                title={mixed ? `#${main.no}` : `#${main.no} ${v.name}`}
+                photo={per.find((p) => p.v.photo)?.v.photo ?? null}
+                meta={
+                  [mixed && `${rows.length} varieties`, lead.systemId !== undefined && (systemName.get(lead.systemId) ?? '?')]
+                    .filter(Boolean)
+                    .join(' · ') || undefined
+                }
                 chip={label}
                 tone={STAGE_TONE[label]}
                 sellable={label === 'Ready to sell' || label === 'Selling'}
-                counts={counts}
+                counts={inSystem ? total : undefined}
+                varieties={
+                  mixed
+                    ? per.map((p) => ({ name: p.v.name, count: p.c.left, closed: isClosed(p.b) }))
+                    : undefined
+                }
                 when={when}
               />
             </li>
@@ -101,95 +136,145 @@ export function Batches() {
   )
 }
 
+interface Line {
+  key: string
+  varietyId: string // a variety id, or "preset:<key>" for a lettuce the farm hasn't added yet
+  plants: string
+}
+
 function NewBatchForm({ varieties, onDone }: { varieties: Variety[]; onDone: () => void }) {
   const remembered = localStorage.getItem(LAST_VARIETY_KEY)
   const presets = missingPresets(varieties)
-  // A value is a variety id, or "preset:<key>" for a lettuce the farm hasn't added yet.
-  const [varietyId, setVarietyId] = useState<string>(
-    varieties.some((v) => v.id === remembered)
-      ? remembered!
-      : (varieties[0]?.id ?? `preset:${presets[0]?.key ?? LETTUCE_PRESETS[0].key}`),
-  )
+  const firstChoice = varieties.some((v) => v.id === remembered)
+    ? remembered!
+    : (varieties[0]?.id ?? `preset:${presets[0]?.key ?? LETTUCE_PRESETS[0].key}`)
+  const [lines, setLines] = useState<Line[]>([{ key: uuid(), varietyId: firstChoice, plants: '' }])
   const [sowDate, setSowDate] = useState(todayISO())
-  const [plants, setPlants] = useState('')
   const [seedLot, setSeedLot] = useState('')
   const [notes, setNotes] = useState('')
   const [error, setError] = useState('')
 
-  const preset = varietyId.startsWith('preset:')
-    ? LETTUCE_PRESETS.find((p) => `preset:${p.key}` === varietyId)
-    : undefined
   // New varieties start at the price the farm uses most; change it in Setup.
   const usualPrice = mostCommon(varieties.map((x) => x.pricePerHead).filter((p) => p > 0)) ?? 0
-  const v: Variety = preset
-    ? {
-        name: preset.name,
-        type: preset.type,
-        daysToTransplant: preset.daysToTransplant,
-        daysToHarvest: preset.daysToHarvest,
-        pricePerHead: usualPrice,
-        archived: false,
-      }
-    : varieties.find((x) => x.id === varietyId)!
-  const preview: Batch = { varietyId, sowDate, plants: 0, stage: 'sown', createdAt: '' }
+  const varietyFor = (choice: string): Variety => {
+    const p = LETTUCE_PRESETS.find((x) => `preset:${x.key}` === choice)
+    return p
+      ? { name: p.name, type: p.type, daysToTransplant: p.daysToTransplant, daysToHarvest: p.daysToHarvest, pricePerHead: usualPrice, archived: false }
+      : varieties.find((x) => x.id === choice)!
+  }
+  const mixed = lines.length > 1
+  const total = lines.reduce((s, l) => s + (parseNum(l.plants) ?? 0), 0)
+
+  const update = (i: number, patch: Partial<Line>) => setLines(lines.map((l, k) => (k === i ? { ...l, ...patch } : l)))
+  function addLine() {
+    const used = new Set(lines.map((l) => l.varietyId))
+    const next =
+      varieties.find((v) => !used.has(v.id!))?.id ?? presets.map((p) => `preset:${p.key}`).find((k) => !used.has(k)) ?? firstChoice
+    setLines([...lines, { key: uuid(), varietyId: next, plants: '' }])
+  }
 
   async function save(e: FormEvent) {
     e.preventDefault()
-    const n = parseNum(plants)
-    if (n === undefined || n <= 0) return setError('Enter the number of plants sown.')
+    const counts = lines.map((l) => parseNum(l.plants))
+    if (counts.some((n) => n === undefined || n <= 0))
+      return setError(mixed ? 'Enter the plants sown for each variety.' : 'Enter the number of plants sown.')
+    if (new Set(lines.map((l) => l.varietyId)).size < lines.length) return setError('Each variety can be in the batch once.')
     if (!sowDate) return setError('Enter the sowing date.')
-    const chosenId = preset ? await db.varieties.add({ ...v }) : varietyId
-    const id = await db.batches.add({
-      no: await nextNo('batches'),
-      varietyId: chosenId!,
-      sowDate,
-      plants: Math.round(n),
-      seedLot: seedLot.trim() || undefined,
-      notes: notes.trim() || undefined,
-      stage: 'sown',
-      createdAt: new Date().toISOString(),
-    })
-    await syncBatchTasks(id!)
-    localStorage.setItem(LAST_VARIETY_KEY, String(chosenId))
+    const no = await nextNo('batches')
+    const ids = lines.map(() => uuid())
+    const createdAt = new Date().toISOString()
+    for (const [i, l] of lines.entries()) {
+      const varietyId = l.varietyId.startsWith('preset:') ? await db.varieties.add({ ...varietyFor(l.varietyId) }) : l.varietyId
+      await db.batches.add({
+        id: ids[i],
+        no,
+        varietyId: varietyId!,
+        sowDate,
+        plants: Math.round(counts[i]!),
+        seedLot: seedLot.trim() || undefined,
+        notes: notes.trim() || undefined,
+        stage: 'sown',
+        createdAt,
+        group: mixed ? ids[0] : undefined,
+      })
+      if (i === 0) localStorage.setItem(LAST_VARIETY_KEY, String(varietyId))
+    }
+    await syncBatchTasks(ids[0])
     onDone()
   }
 
+  const first = varietyFor(lines[0].varietyId)
+  const preview: Batch = { varietyId: lines[0].varietyId, sowDate, plants: 0, stage: 'sown', createdAt: '' }
+
   return (
     <form className="card form" onSubmit={save}>
-      <Field label="Variety" hint={preset ? 'New — added to your varieties when you save. Change days and price in Setup.' : undefined}>
-        <select value={varietyId} onChange={(e) => setVarietyId(e.target.value)}>
-          {varieties.length > 0 && (
-            <optgroup label="Your varieties">
-              {varieties.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {presets.length > 0 && (
-            <optgroup label="More lettuce">
-              {presets.map((p) => (
-                <option key={p.key} value={`preset:${p.key}`}>
-                  {p.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
-      </Field>
-      <div className="grid2">
-        <Field label="Sown on">
-          <input type="date" value={sowDate} onChange={(e) => setSowDate(e.target.value)} />
-        </Field>
-        <Field label="Plants (plugs)">
-          <input inputMode="numeric" value={plants} onChange={(e) => setPlants(e.target.value)} autoFocus />
-        </Field>
+      <div className="mix-lines">
+        {lines.map((l, i) => (
+          <div className="mix-line" key={l.key}>
+            <Field label={i === 0 ? 'Variety' : `Variety ${i + 1}`}>
+              <select value={l.varietyId} onChange={(e) => update(i, { varietyId: e.target.value })}>
+                {varieties.length > 0 && (
+                  <optgroup label="Your varieties">
+                    {varieties.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {presets.length > 0 && (
+                  <optgroup label="More lettuce">
+                    {presets.map((p) => (
+                      <option key={p.key} value={`preset:${p.key}`}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+            </Field>
+            <Field label="Plants">
+              <input
+                inputMode="numeric"
+                value={l.plants}
+                onChange={(e) => update(i, { plants: e.target.value })}
+                autoFocus={i === lines.length - 1}
+              />
+            </Field>
+            {mixed && (
+              <button
+                type="button"
+                className="quiet mix-remove"
+                aria-label={`Remove ${varietyFor(l.varietyId).name}`}
+                onClick={() => setLines(lines.filter((_, k) => k !== i))}
+              >
+                ×
+              </button>
+            )}
+          </div>
+        ))}
       </div>
+      <div className="mix-foot">
+        <button type="button" className="small" onClick={addLine}>
+          + Add another variety
+        </button>
+        {mixed && (
+          <span>
+            Batch total <b>{total}</b> plants
+          </span>
+        )}
+      </div>
+      {lines.some((l) => l.varietyId.startsWith('preset:')) && (
+        <p className="note">New lettuce from the list is added to your varieties when you save. Change days and price in Setup.</p>
+      )}
+      <Field label="Sown on">
+        <input type="date" value={sowDate} onChange={(e) => setSowDate(e.target.value)} />
+      </Field>
       {sowDate && (
         <p className="note">
-          Transplant around {formatDate(expectedTransplant(preview, v))}, harvest around{' '}
-          {formatDate(expectedHarvest(preview, v))}.
+          Transplant around {formatDate(expectedTransplant(preview, first))}, harvest around{' '}
+          {formatDate(expectedHarvest(preview, first))}
+          {mixed && ' (first variety; each variety keeps its own ready date)'}.
         </p>
       )}
       <Field label="Seed lot" hint="Optional">

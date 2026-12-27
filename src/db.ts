@@ -68,6 +68,7 @@ export interface Batch extends SyncFields {
   expectedHarvestOverride?: string
   failReason?: string
   createdAt: string // ISO datetime
+  group?: Id // set when one batch holds several varieties: the id of its first row (see batchGroups.ts)
 }
 
 export type ObservationType = 'pest' | 'disease' | 'tipburn' | 'root' | 'treatment' | 'note'
