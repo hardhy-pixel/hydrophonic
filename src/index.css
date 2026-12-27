@@ -2315,6 +2315,41 @@ button.small {
   text-transform: capitalize;
 }
 
+/* The variety's photo on a batch card and batch page */
+.batch-photo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--green-soft);
+}
+
+.batch-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.variety-photo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+
+.variety-photo > img {
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
 /* Quantity bar: remaining, sold, damaged (2px gaps between parts) */
 .batch-bar {
   display: flex;

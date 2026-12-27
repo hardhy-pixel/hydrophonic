@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { LeafMark } from './Logo'
 import type { Tone } from './ui'
 
 export interface BatchCounts {
@@ -15,6 +16,7 @@ export interface BatchCounts {
 export function BatchCard({
   to,
   title,
+  photo,
   meta,
   chip,
   tone,
@@ -24,6 +26,7 @@ export function BatchCard({
 }: {
   to: string
   title: string
+  photo?: string | null // null = no photo yet: show the leaf; undefined = no picture at all
   meta?: string
   chip: string
   tone: Tone
@@ -34,6 +37,9 @@ export function BatchCard({
   return (
     <Link className={`batch-card${sellable ? ' is-ready' : ''}`} to={to}>
       <div className="batch-card-head">
+        {photo !== undefined && (
+          <span className="batch-photo">{photo ? <img src={photo} alt="" /> : <LeafMark size={36} />}</span>
+        )}
         <strong>{title}</strong>
         {meta && <small>{meta}</small>}
         <span className={`batch-chip chip-${tone}`}>{chip}</span>

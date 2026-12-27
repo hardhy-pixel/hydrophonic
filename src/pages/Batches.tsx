@@ -85,6 +85,7 @@ export function Batches() {
               <BatchCard
                 to={`/batches/${b.id}`}
                 title={`#${b.no} ${v.name}`}
+                photo={v.photo ?? null}
                 meta={b.systemId !== undefined ? (systemName.get(b.systemId) ?? '?') : undefined}
                 chip={label}
                 tone={STAGE_TONE[label]}

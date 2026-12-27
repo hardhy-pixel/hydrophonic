@@ -25,6 +25,7 @@ export interface Variety extends SyncFields {
   priceSmall?: number // small head (grade B); unset = suggested from pricePerHead
   pricePerKg?: number // sold loose by weight; unset = suggested from pricePerHead and head weight
   headWeightG?: number // average normal head, grams; unset = typical for the type
+  photo?: string // small JPEG data URL, shown on its batches
   archived: boolean
 }
 

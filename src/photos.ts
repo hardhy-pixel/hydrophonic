@@ -81,5 +81,17 @@ export async function removePhoto(id: string): Promise<void> {
   })
 }
 
+/** Sets the picture shown on a variety's batches. Small enough to live (and sync) in the record itself. */
+export async function setVarietyPhoto(varietyId: string, file: Blob): Promise<void> {
+  const img = await decode(file)
+  const photo = draw(img, THUMB_SIZE).toDataURL('image/jpeg', 0.75)
+  img.close()
+  await db.varieties.update(varietyId, { photo })
+}
+
+export async function removeVarietyPhoto(varietyId: string): Promise<void> {
+  await db.varieties.update(varietyId, { photo: undefined })
+}
+
 /** Newest first. */
 export const galleryOrder = (a: Photo, b: Photo) => b.addedAt.localeCompare(a.addedAt)

@@ -16,6 +16,7 @@ import {
   todayISO,
   toISODate,
 } from '../logic'
+import { VarietyPhoto } from '../VarietyPhoto'
 import { Badge, Empty, ErrorText, Field, Section } from '../ui'
 import { STAGE_TONE, useNow } from '../hooks'
 import { logHarvest, plantsIn, plantsLeft, undoHarvest } from '../harvest'
@@ -65,6 +66,7 @@ export function BatchDetail() {
       <h1>
         #{batch.no} {variety.name} <Badge tone={STAGE_TONE[label]}>{label}</Badge>
       </h1>
+      <VarietyPhoto variety={variety} />
       <dl className="facts">
         <dt>Plants</dt>
         <dd>{batch.plants}</dd>
