@@ -2891,3 +2891,8 @@ button.small {
     print-color-adjust: exact;
   }
 }
+
+.change-variety {
+  max-width: 480px;
+  margin: 8px 0 12px;
+}
