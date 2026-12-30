@@ -355,6 +355,9 @@ function HarvestForm({ rows, varieties, onDone }: { rows: Batch[]; varieties: Va
   const [reason, setReason] = useState('')
   const [finish, setFinish] = useState(false)
   const [error, setError] = useState('')
+  const v = varieties.find((x) => x.id === batch.varietyId)
+  const readyOn = v ? expectedHarvest(batch, v) : todayISO()
+  const notReady = date < readyOn
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -363,8 +366,12 @@ function HarvestForm({ rows, varieties, onDone }: { rows: Batch[]; varieties: Va
     const [gradeA, gradeB, rej] = counts as number[]
     if (gradeA + gradeB + rej === 0) return setError('Enter at least one head.')
     if (!date || (batch.transplantDate && date < batch.transplantDate)) return setError('Harvest date must be on or after transplant.')
-    await logHarvest(batch, { date, gradeA, gradeB, rejected: rej, rejectReason: reason.trim() || undefined, finish })
-    onDone()
+    try {
+      await logHarvest(batch, { date, gradeA, gradeB, rejected: rej, rejectReason: reason.trim() || undefined, finish })
+      onDone()
+    } catch (err) {
+      setError((err as Error).message)
+    }
   }
 
   return (
@@ -403,6 +410,12 @@ function HarvestForm({ rows, varieties, onDone }: { rows: Batch[]; varieties: Va
         <input type="checkbox" checked={finish} onChange={(e) => setFinish(e.target.checked)} />
         Last cut: finish {rows.length > 1 ? 'this variety' : 'this batch'} and free its plant sites
       </label>
+      {notReady && (
+        <p className="note alert-warn">
+          Still growing: ready to sell on {formatDate(readyOn)}. Until then only damaged plants (Rejected) can be logged. If
+          it grew faster, use Adjust ready-to-sell date.
+        </p>
+      )}
       <p className="note">
         For heads sold or thrown away outside an order. Delivering an order logs its harvest by itself.
       </p>

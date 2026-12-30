@@ -1,11 +1,12 @@
 import { syncBatchTasks } from './batchTasks'
 import { db, type Batch, type Grade, type Harvest, type Order, type Variety } from './db'
-import { addDays, expectedHarvest, isGrowing, todayISO } from './logic'
+import { addDays, expectedHarvest, formatDate, isGrowing, todayISO } from './logic'
 import { itemHeads } from './pricing'
 
 // Lettuce is sold straight from the growing system when it is ready: there is no stock.
 // A batch's "plants left" are the plants put in the system minus the heads already cut.
-// Delivering an order cuts its heads from the batches of that variety, ready ones first.
+// Delivering an order cuts its heads from the ready batches of that variety. Batches still
+// growing (ready date not reached) can't be sold from; adjust the ready date if they grew faster.
 
 export const plantsIn = (b: Batch) => b.plantSitesUsed ?? b.plants
 
@@ -102,6 +103,10 @@ export interface HarvestInput {
 
 /** Records heads cut from a batch by hand (sold at the farm, market, or thrown away). */
 export async function logHarvest(batch: Batch, input: HarvestInput): Promise<void> {
+  const variety = await db.varieties.get(batch.varietyId)
+  const ready = variety ? expectedHarvest(batch, variety) : input.date
+  if (input.gradeA + input.gradeB > 0 && input.date < ready)
+    throw new Error(`Not ready to sell until ${formatDate(ready)}. Before then you can only log damaged plants (rejected).`)
   await db.transaction('rw', db.harvests, db.batches, async () => {
     await db.harvests.add({
       batchId: batch.id!,
@@ -148,8 +153,9 @@ export async function unharvestOrder(orderId: string): Promise<string[]> {
 }
 
 /**
- * Cuts an order's heads from the system: for each variety, the batches that are ready first.
- * All or nothing: if any variety is short, nothing changes and the error says which.
+ * Cuts an order's heads from the system: for each variety, only from batches that are ready
+ * (ready date today or earlier), oldest first. All or nothing: if any variety is short, nothing
+ * changes and the error says which.
  * Runs inside the caller's transaction (orders, harvests, batches, varieties).
  * Returns the batches it cut from.
  */
@@ -160,7 +166,8 @@ export async function harvestForOrder(order: Order, varietyName: (id: string) =>
     db.varieties.toArray(),
     db.harvests.toArray(),
   ])
-  const list = inSystem(batches, varieties, harvests)
+  const all = inSystem(batches, varieties, harvests)
+  const list = all.filter((i) => i.readyDate <= date)
   const left = new Map(list.map((i) => [i.batch.id!, i.left]))
 
   // Heads per variety and grade, then which batch each comes from.
@@ -185,9 +192,15 @@ export async function harvestForOrder(order: Order, varietyName: (id: string) =>
       cuts.set(item.batch.id!, c)
       qty -= take
     }
-    if (qty > 0) short.push(`${varietyName(line.varietyId)}: needs ${line.qty}, only ${line.qty - qty} plants left in the system`)
+    if (qty > 0) {
+      const growing = all.filter((i) => i.variety.id === line.varietyId && i.readyDate > date)
+      const later = growing.length
+        ? ` (${growing.reduce((s, i) => s + i.left, 0)} still growing, first ready ${formatDate(growing[0].readyDate)})`
+        : ''
+      short.push(`${varietyName(line.varietyId)}: needs ${line.qty}, only ${line.qty - qty} ready to sell${later}`)
+    }
   }
-  if (short.length) throw new Error(`Not enough lettuce in the system. ${short.join('; ')}.`)
+  if (short.length) throw new Error(`Not enough ready lettuce. ${short.join('; ')}.`)
 
   for (const [batchId, c] of cuts) {
     await db.harvests.add({ batchId, date, gradeA: c.A, gradeB: c.B, rejected: 0, orderId: order.id })

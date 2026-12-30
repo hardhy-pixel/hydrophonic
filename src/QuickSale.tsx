@@ -44,7 +44,8 @@ export function QuickSale({ lines, today }: { lines: ReadyLine[]; today: string 
     [today],
   )
 
-  const sellable = lines.filter((l) => l.readyNow + l.thisWeek + l.later > 0)
+  // Only lettuce that is ready can be sold; growing batches show on the Ready page with their date.
+  const sellable = lines.filter((l) => l.readyNow > 0)
   const rows = sellable.flatMap((l) => {
     const id = l.variety.id!
     return (open[id] ?? ['A']).map((m) => {
@@ -81,6 +82,10 @@ export function QuickSale({ lines, today }: { lines: ReadyLine[]; today: string 
     if (rows.some((r) => r.q < 0 || (r.m !== 'kg' && !Number.isInteger(r.q)))) return setError('Heads must be whole numbers.')
     if (rows.some((r) => r.p < 0)) return setError('Price can’t be negative.')
     if (!anything) return setError('Enter how many heads (or kg) you are selling.')
+    for (const l of sellable) {
+      const want = rows.filter((r) => r.id === l.variety.id).reduce((s, r) => s + r.cut, 0)
+      if (want > l.readyNow) return setError(`Only ${l.readyNow} ${l.variety.name} ready to sell now (you entered ${want} heads).`)
+    }
     setBusy(true)
     try {
       const order = await quickSale(
