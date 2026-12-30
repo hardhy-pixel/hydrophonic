@@ -169,8 +169,12 @@ export function Invoice() {
             <tr>
               <th>Item</th>
               <th className="num">Qty</th>
-              <th className="num">Price (MVR)</th>
-              <th className="num">Amount (MVR)</th>
+              <th className="num">
+                Price <span className="unit">(MVR)</span>
+              </th>
+              <th className="num">
+                Amount <span className="unit">(MVR)</span>
+              </th>
             </tr>
           </thead>
           <tbody>

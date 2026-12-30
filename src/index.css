@@ -2851,6 +2851,36 @@ button.small {
   .invoice-stamp {
     font-size: 1.2rem;
   }
+
+  /* Four columns fit a phone: tighter cells, and "(MVR)" under its heading. */
+  .invoice-lines th,
+  .invoice-lines td {
+    padding: 9px 5px;
+  }
+
+  .invoice-lines th {
+    font-size: 0.68rem;
+    letter-spacing: 0.02em;
+    vertical-align: bottom;
+  }
+
+  .invoice-lines th:first-child,
+  .invoice-lines td:first-child {
+    padding-left: 8px;
+  }
+
+  .invoice-lines th:last-child,
+  .invoice-lines td:last-child {
+    padding-right: 8px;
+  }
+
+  .invoice-lines .unit {
+    display: block;
+  }
+
+  .invoice-lines td:first-child {
+    overflow-wrap: anywhere;
+  }
 }
 
 @media print {
