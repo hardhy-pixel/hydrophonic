@@ -961,7 +961,7 @@ button.topbar-bell.open {
   position: sticky;
   top: 0;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   padding: 14px 16px 10px;
   background: var(--card);
@@ -974,9 +974,46 @@ button.topbar-bell.open {
 }
 
 .notif-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
   margin: 0;
   padding: 20px 16px;
   color: var(--muted);
+}
+
+.notif-empty p {
+  margin: 0;
+}
+
+.notif-clear-all {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--green);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.notif-dismiss {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.notif-dismiss:hover {
+  background: var(--border);
+  color: var(--text);
 }
 
 .notif-list {
