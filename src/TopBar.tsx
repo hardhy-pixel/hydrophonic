@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { MobileMenu } from './MobileMenu'
 import { NotificationBell } from './NotificationBell'
 import { cloudConfigured, displayName, ROLE_LABEL, useSession, useSyncState } from './sync'
 
@@ -11,6 +12,7 @@ export function TopBar() {
 
   return (
     <header className="topbar">
+      <MobileMenu />
       {signedIn && link && (
         <Link
           to="/cloud"

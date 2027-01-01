@@ -1183,6 +1183,156 @@ a.button.whatsapp::before {
   box-shadow: inset 0 3px 0 var(--green);
 }
 
+/* ---- Phones and tablets: ☰ menu at the top left (the desktop has a side menu instead) ---- */
+.menu-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+}
+
+.menu-button span,
+.menu-button span::before,
+.menu-button span::after {
+  display: block;
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.menu-button span {
+  position: relative;
+}
+
+.menu-button span::before,
+.menu-button span::after {
+  position: absolute;
+  left: 0;
+  content: '';
+}
+
+.menu-button span::before {
+  top: -6px;
+}
+
+.menu-button span::after {
+  top: 6px;
+}
+
+.menu-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgb(0 0 0 / 0.5);
+  backdrop-filter: blur(2px);
+  animation: menu-fade 0.2s ease;
+}
+
+.menu-drawer {
+  display: flex;
+  flex-direction: column;
+  width: min(300px, 82vw);
+  height: 100%;
+  padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: 12px 0 40px rgb(0 0 0 / 0.35);
+  animation: menu-slide 0.22s ease;
+}
+
+@keyframes menu-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes menu-slide {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+.menu-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 4px 14px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.menu-close {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.menu-drawer ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-drawer a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.menu-drawer a svg {
+  color: var(--muted);
+}
+
+.menu-drawer a:hover {
+  background: var(--green-soft);
+}
+
+.menu-drawer a.active {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.menu-drawer a.active svg {
+  color: var(--green);
+}
+
+/* The menu holds these on phones, so the photo stays clear. */
+@media (max-width: 1023px) {
+  .hero-links {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .menu-button {
+    display: none;
+  }
+}
+
 /* Brand and extra links appear only in the desktop side menu. */
 .nav-brand,
 .nav-extra {
