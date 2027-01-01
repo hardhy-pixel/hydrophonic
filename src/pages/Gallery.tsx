@@ -125,7 +125,7 @@ export function Gallery() {
       {photos.length > 0 && (
         <div className="gallery-toolbar">
           <span className="muted">
-            {photos.length} photo{photos.length === 1 ? '' : 's'} · tap one to view and zoom
+            {photos.length} photo{photos.length === 1 ? '' : 's'} · tap one to open it full screen
           </span>
           <div className="tabs" role="tablist" aria-label="Gallery view">
             <button role="tab" aria-selected={layout === 'grid'} onClick={() => setLayout('grid')}>
@@ -140,10 +140,12 @@ export function Gallery() {
 
       {days.map(({ day, list }) => (
         <section key={day} className="gallery-day">
-          <h2>{dayLabel(day)}</h2>
+          <h2>
+            {dayLabel(day)} <small>{list.length} photo{list.length === 1 ? '' : 's'}</small>
+          </h2>
           <ul className={`gallery-grid${layout === 'large' ? ' large' : ''}`}>
-            {list.map((p) => (
-              <li key={p.id}>
+            {list.map((p, k) => (
+              <li key={p.id} className={k === 0 && list.length >= 3 ? 'feature' : undefined}>
                 <button type="button" className="gallery-tile" onClick={() => setOpenId(p.id!)}>
                   <img src={p.thumb} alt={p.description ?? 'Farm photo'} loading="lazy" />
                   {p.description && <span className="gallery-caption">{p.description}</span>}
@@ -157,6 +159,8 @@ export function Gallery() {
       {open >= 0 && (
         <Viewer
           photo={photos[open]}
+          index={open}
+          total={photos.length}
           newer={open > 0 ? photos[open - 1].id : undefined}
           older={open < photos.length - 1 ? photos[open + 1].id : undefined}
           go={setOpenId}
@@ -186,22 +190,49 @@ function dayLabel(day: string): string {
   return day.slice(0, 4) === String(new Date().getFullYear()) ? label : `${label} ${day.slice(0, 4)}`
 }
 
-/** One photo, full size, with its description, newer/older and Remove. */
+/** Line icons for the photo viewer (24px, drawn with the current colour). */
+function Icon({ name }: { name: 'share' | 'download' | 'close' | 'info' | 'prev' | 'next' | 'grid' }) {
+  const paths: Record<typeof name, string> = {
+    share: 'M18 8a3 3 0 1 0-2.8-4M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm12 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.6 13.5l6.8 4M15.4 6.5l-6.8 4',
+    download: 'M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14',
+    close: 'M6 6l12 12M18 6 6 18',
+    info: 'M12 11v6m0-9.5v.5M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z',
+    prev: 'M20 12H4m0 0 6-6m-6 6 6 6',
+    next: 'M4 12h16m0 0-6-6m6 6-6 6',
+    grid: 'M5 5h3v3H5zM10.5 5h3v3h-3zM16 5h3v3h-3zM5 10.5h3v3H5zM10.5 10.5h3v3h-3zM16 10.5h3v3h-3zM5 16h3v3H5zM10.5 16h3v3h-3zM16 16h3v3h-3z',
+  }
+  return (
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d={paths[name]} />
+    </svg>
+  )
+}
+
+/**
+ * One photo, full screen on black: "3 / 128" at the top, share, download, details and close,
+ * arrows at the sides (or swipe), zoom, and a grid button back to the gallery.
+ */
 function Viewer({
   photo,
+  index,
+  total,
   newer,
   older,
   go,
   close,
 }: {
   photo: Photo
+  index: number
+  total: number
   newer?: string
   older?: string
   go: (id: string) => void
   close: () => void
 }) {
   const id = photo.id!
-  const [full, setFull] = useState<{ id: string; url: string | null } | null>(null)
+  const [full, setFull] = useState<{ id: string; url: string | null; blob: Blob | null } | null>(null)
+  const [info, setInfo] = useState(false)
+  const [note, setNote] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -209,7 +240,7 @@ function Viewer({
     void photoFile(id).then((blob) => {
       if (!alive) return
       url = blob ? URL.createObjectURL(blob) : null
-      setFull({ id, url })
+      setFull({ id, url, blob: blob ?? null })
     })
     return () => {
       alive = false
@@ -225,27 +256,38 @@ function Viewer({
       else if (e.key === 'ArrowRight' && older) go(older)
     }
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    // The page behind stays still while the photo is open.
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = overflow
+    }
   }, [newer, older, go, close])
+
+  useEffect(() => {
+    if (!note) return
+    const t = setTimeout(() => setNote(''), 2500)
+    return () => clearTimeout(t)
+  }, [note])
 
   const loaded = full?.id === id
   const src = loaded && full.url ? full.url : photo.thumb
+  const fileName = `leafy-grow-${toISODate(new Date(photo.takenAt ?? photo.addedAt))}-${id.slice(0, 4)}.jpg`
+
+  async function share() {
+    const blob = loaded && full.blob ? full.blob : await (await fetch(photo.thumb)).blob()
+    const file = new File([blob], fileName, { type: 'image/jpeg' })
+    try {
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text: photo.description })
+      else setNote('Sharing photos isn’t supported in this browser. Use download instead.')
+    } catch {
+      // Closing the share sheet is not an error.
+    }
+  }
 
   return (
-    <div className="viewer" role="dialog" aria-modal="true" aria-label="Photo">
-      <div className="viewer-bar">
-        <button type="button" className="quiet" onClick={close}>
-          ← Gallery
-        </button>
-        <span className="viewer-nav">
-          <button type="button" className="quiet" disabled={!newer} onClick={() => newer && go(newer)} aria-label="Newer photo">
-            ‹ Newer
-          </button>
-          <button type="button" className="quiet" disabled={!older} onClick={() => older && go(older)} aria-label="Older photo">
-            Older ›
-          </button>
-        </span>
-      </div>
+    <div className={`lightbox${info ? ' info-open' : ''}`} role="dialog" aria-modal="true" aria-label={`Photo ${index + 1} of ${total}`}>
       <ZoomImage
         key={id}
         src={src}
@@ -257,20 +299,69 @@ function Viewer({
           if (dir === 'right' && newer) go(newer)
         }}
       />
-      {loaded && !full.url && (
-        <p className="note viewer-note">
-          Showing the small preview: the full photo isn’t on this device yet. It appears once you’re online and
-          the phone that took it has synced.
+
+      <div className="lb-top">
+        <span className="lb-count">
+          {index + 1} <span>/</span> {total}
+        </span>
+        <span className="lb-actions">
+          {'share' in navigator && (
+            <button type="button" onClick={share} aria-label="Share photo">
+              <Icon name="share" />
+            </button>
+          )}
+          <a className="lb-button" href={src} download={fileName} aria-label="Download photo">
+            <Icon name="download" />
+          </a>
+          <button type="button" aria-pressed={info} onClick={() => setInfo(!info)} aria-label="Photo details">
+            <Icon name="info" />
+          </button>
+          <button type="button" onClick={close} aria-label="Close">
+            <Icon name="close" />
+          </button>
+        </span>
+      </div>
+
+      {newer && (
+        <button type="button" className="lb-arrow prev" onClick={() => go(newer)} aria-label="Newer photo">
+          <Icon name="prev" />
+        </button>
+      )}
+      {older && (
+        <button type="button" className="lb-arrow next" onClick={() => go(older)} aria-label="Older photo">
+          <Icon name="next" />
+        </button>
+      )}
+
+      {(note || (loaded && !full.url)) && (
+        <p className="lb-note" role="status">
+          {note || 'Showing the small preview: the full photo appears once the phone that took it has synced.'}
         </p>
       )}
-      <div className="viewer-info">
-        <small>
-          Added {formatDateTime(photo.addedAt)}
-          {photo.by && ` by ${photo.by}`}
-        </small>
-        <DescriptionEditor key={id} photo={photo} />
-        <RemovePhoto key={`rm-${id}`} id={id} onRemoved={() => (older ? go(older) : newer ? go(newer) : close())} />
-      </div>
+
+      {!info && photo.description && <p className="lb-caption">{photo.description}</p>}
+
+      <button type="button" className="lb-grid" onClick={close} aria-label="Back to all photos">
+        <Icon name="grid" />
+      </button>
+
+      {info && (
+        <div className="lb-info">
+          <div className="lb-info-head">
+            <strong>Details</strong>
+            <button type="button" className="quiet small" onClick={() => setInfo(false)}>
+              Done
+            </button>
+          </div>
+          <small>
+            Added {formatDateTime(photo.addedAt)}
+            {photo.by && ` by ${photo.by}`}
+            {photo.width ? ` · ${photo.width} × ${photo.height}` : ''}
+          </small>
+          <DescriptionEditor key={id} photo={photo} />
+          <RemovePhoto key={`rm-${id}`} id={id} onRemoved={() => (older ? go(older) : newer ? go(newer) : close())} />
+        </div>
+      )}
     </div>
   )
 }
