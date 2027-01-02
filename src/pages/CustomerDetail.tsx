@@ -118,7 +118,8 @@ export function CustomerDetail() {
                 <Link className="row" to={`/orders/${o.id}`}>
                   <span>
                     <strong>
-                      #{o.no} · {formatDate(o.deliveryDate)} · {money(orderTotal(o))}
+                      #{o.no} · {formatDate(o.deliveryDate)}
+                      {!helper && ` · ${money(orderTotal(o))}`}
                     </strong>{' '}
                     <Badge tone={o.status === 'cancelled' ? 'muted' : 'info'}>{STATUS_LABEL[o.status]}</Badge>{' '}
                     {ps && !helper && <Badge tone={PAY_TONE[ps]}>{PAY_LABEL[ps]}</Badge>}

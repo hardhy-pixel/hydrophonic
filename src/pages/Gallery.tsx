@@ -3,7 +3,7 @@ import { useEffect, useState, type ChangeEvent } from 'react'
 import { db, type Photo } from '../db'
 import { formatDate, formatDateTime, toISODate } from '../logic'
 import { addPhotos, galleryOrder, removePhoto, setPhotoDescription } from '../photos'
-import { displayName, photoFile, useSession } from '../sync'
+import { displayName, photoFile, useIsHelper, useSession } from '../sync'
 import { ZoomImage } from '../ZoomImage'
 import { Empty, ErrorText } from '../ui'
 
@@ -359,6 +359,7 @@ function Viewer({
             {photo.width ? ` · ${photo.width} × ${photo.height}` : ''}
           </small>
           <DescriptionEditor key={id} photo={photo} />
+          {/* Only owners can remove photos; helpers can add and describe them. */}
           <RemovePhoto key={`rm-${id}`} id={id} onRemoved={() => (older ? go(older) : newer ? go(newer) : close())} />
         </div>
       )}
@@ -407,6 +408,8 @@ function DescriptionEditor({ photo }: { photo: Photo }) {
 
 function RemovePhoto({ id, onRemoved }: { id: string; onRemoved: () => void }) {
   const [confirming, setConfirming] = useState(false)
+  const helper = useIsHelper()
+  if (helper) return <small>Only the farm owner can remove photos.</small>
   if (!confirming)
     return (
       <button type="button" className="quiet small" onClick={() => setConfirming(true)}>

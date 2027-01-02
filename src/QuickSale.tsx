@@ -181,14 +181,16 @@ export function QuickSale({ lines, today }: { lines: ReadyLine[]; today: string 
                           +
                         </button>
                       </span>
-                      <label className="qs-field qs-price">
-                        <span>{meta.price}</span>
-                        <input
-                          inputMode="decimal"
-                          value={price[key] ?? String(base)}
-                          onChange={(e) => setPrice({ ...price, [key]: e.target.value })}
-                        />
-                      </label>
+                      {!helper && (
+                        <label className="qs-field qs-price">
+                          <span>{meta.price}</span>
+                          <input
+                            inputMode="decimal"
+                            value={price[key] ?? String(base)}
+                            onChange={(e) => setPrice({ ...price, [key]: e.target.value })}
+                          />
+                        </label>
+                      )}
                     </div>
                   )
                 })}
@@ -224,15 +226,20 @@ export function QuickSale({ lines, today }: { lines: ReadyLine[]; today: string 
         <ErrorText>{error}</ErrorText>
         {done && (
           <p className="ok-text" role="status">
-            Sold {orderQtyText(done.items)} for {money(orderTotal(done))}
-            {!helper && (paid ? ` (${paid})` : ' (not paid yet)')}.{' '}
-            <Link to={`/orders/${done.id}`}>Order #{done.no}</Link> ·{' '}
-            <Link to={`/orders/${done.id}/invoice`}>Invoice</Link>
+            Sold {orderQtyText(done.items)}
+            {!helper && ` for ${money(orderTotal(done))}${paid ? ` (${paid})` : ' (not paid yet)'}`}.{' '}
+            <Link to={`/orders/${done.id}`}>Order #{done.no}</Link>
+            {!helper && (
+              <>
+                {' · '}
+                <Link to={`/orders/${done.id}/invoice`}>Invoice</Link>
+              </>
+            )}
           </p>
         )}
         <div className="buttons">
           <button type="submit" className="primary" disabled={busy || !anything}>
-            {anything ? `Sell ${what} · ${money(total)}` : 'Sell'}
+            {anything ? `Sell ${what}${helper ? '' : ` · ${money(total)}`}` : 'Sell'}
           </button>
         </div>
       </form>
@@ -240,7 +247,8 @@ export function QuickSale({ lines, today }: { lines: ReadyLine[]; today: string 
       {soldToday && soldToday.length > 0 && (
         <>
           <h3 className="qs-today">
-            Sold today: {soldHeads} heads · {money(soldMoney)}
+            Sold today: {soldHeads} heads
+            {!helper && ` · ${money(soldMoney)}`}
           </h3>
           <ul className="list">
             {[...soldToday]
@@ -250,7 +258,8 @@ export function QuickSale({ lines, today }: { lines: ReadyLine[]; today: string 
                   <Link className="row" to={`/orders/${o.id}`}>
                     <span>
                       <strong>
-                        #{o.no} · {orderQtyText(o.items)} · {money(orderTotal(o))}
+                        #{o.no} · {orderQtyText(o.items)}
+                        {!helper && ` · ${money(orderTotal(o))}`}
                       </strong>
                       <small>
                         {new Date(o.deliveredAt ?? o.createdAt).toLocaleTimeString(undefined, {

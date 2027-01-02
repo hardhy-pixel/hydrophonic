@@ -78,7 +78,14 @@ export default function App() {
           <Route path="/orders/new" element={<OrderEdit />} />
           <Route path="/orders/:id" element={<OrderDetail />} />
           <Route path="/orders/:id/edit" element={<OrderEdit />} />
-          <Route path="/orders/:id/invoice" element={<Invoice />} />
+          <Route
+            path="/orders/:id/invoice"
+            element={
+              <OwnerOnly>
+                <Invoice />
+              </OwnerOnly>
+            }
+          />
           <Route path="/customers" element={<Customers />} />
           <Route path="/customers/:id" element={<CustomerDetail />} />
           <Route path="/report" element={<OwnerOnly><Report /></OwnerOnly>} />

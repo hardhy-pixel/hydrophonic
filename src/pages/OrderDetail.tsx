@@ -88,8 +88,8 @@ export function OrderDetail() {
           <tr>
             <th>Lettuce</th>
             <th className="num">Qty</th>
-            <th className="num">Price (MVR)</th>
-            <th className="num">Amount (MVR)</th>
+            {!helper && <th className="num">Price (MVR)</th>}
+            {!helper && <th className="num">Amount (MVR)</th>}
           </tr>
         </thead>
         <tbody>
@@ -101,14 +101,16 @@ export function OrderDetail() {
                 {i.unit === 'kg' && i.heads !== undefined && <small className="muted"> · about {i.heads} heads</small>}
               </td>
               <td className="num">{i.unit === 'kg' ? `${i.qty} kg` : i.qty}</td>
-              <td className="num">
-                {amount(i.price)}
-                {i.unit === 'kg' && '/kg'}
-              </td>
-              <td className="num">{amount(i.qty * i.price)}</td>
+              {!helper && (
+                <td className="num">
+                  {amount(i.price)}
+                  {i.unit === 'kg' && '/kg'}
+                </td>
+              )}
+              {!helper && <td className="num">{amount(i.qty * i.price)}</td>}
             </tr>
           ))}
-          {order.deliveryFee > 0 && (
+          {order.deliveryFee > 0 && !helper && (
             <tr>
               <td colSpan={3}>Delivery fee</td>
               <td className="num">{amount(order.deliveryFee)}</td>
@@ -116,10 +118,17 @@ export function OrderDetail() {
           )}
         </tbody>
         <tfoot>
-          <tr>
-            <th colSpan={3}>Total</th>
-            <th className="num">{amount(orderTotal(order))}</th>
-          </tr>
+          {helper ? (
+            <tr>
+              <th>Total</th>
+              <th className="num">{orderHeads(order)} heads</th>
+            </tr>
+          ) : (
+            <tr>
+              <th colSpan={3}>Total</th>
+              <th className="num">{amount(orderTotal(order))}</th>
+            </tr>
+          )}
           {order.status === 'delivered' && !helper && (
             <tr>
               <td colSpan={3}>Paid (oldest orders are covered first)</td>
@@ -129,7 +138,7 @@ export function OrderDetail() {
         </tfoot>
       </table>
       {order.notes && <p className="note">{order.notes}</p>}
-      {order.status !== 'cancelled' && (
+      {order.status !== 'cancelled' && !helper && (
         <p>
           <Link className="button" to={`/orders/${order.id}/invoice`}>
             🧾 Invoice

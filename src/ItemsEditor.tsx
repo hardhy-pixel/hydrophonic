@@ -2,6 +2,7 @@ import type { Grade, Variety } from './db'
 import { draftPrice, newDraft, type ItemDraft } from './itemDrafts'
 import { parseNum } from './logic'
 import { GRADE_LABEL, headsForKg, type SaleUnit } from './pricing'
+import { useIsHelper } from './sync'
 
 export function ItemsEditor({
   drafts,
@@ -12,6 +13,8 @@ export function ItemsEditor({
   setDrafts: (d: ItemDraft[]) => void
   varieties: Variety[]
 }) {
+  // Helpers don't see prices: each line takes the variety's price, set by the owner in Setup.
+  const helper = useIsHelper()
   const update = (i: number, patch: Partial<ItemDraft>) =>
     setDrafts(drafts.map((d, j) => (j === i ? { ...d, ...patch } : d)))
   // Changing variety, size or unit starts the price again from the variety's price for that choice.
@@ -27,7 +30,7 @@ export function ItemsEditor({
         const v = varieties.find((x) => x.id === d.varietyId)
         const kg = d.unit === 'kg' ? parseNum(d.qty) : undefined
         return (
-          <div className="items-row" key={i}>
+          <div className={`items-row${helper ? ' no-price' : ''}`} key={i}>
             <select
               className="items-variety"
               aria-label="Variety"
@@ -62,10 +65,12 @@ export function ItemsEditor({
                 onChange={(e) => update(i, { qty: e.target.value })}
               />
             </label>
-            <label>
-              <span>Price / {d.unit === 'kg' ? 'kg' : 'head'} (MVR)</span>
-              <input inputMode="decimal" value={d.price} onChange={(e) => update(i, { price: e.target.value })} />
-            </label>
+            {!helper && (
+              <label>
+                <span>Price / {d.unit === 'kg' ? 'kg' : 'head'} (MVR)</span>
+                <input inputMode="decimal" value={d.price} onChange={(e) => update(i, { price: e.target.value })} />
+              </label>
+            )}
             <button
               type="button"
               className="quiet"

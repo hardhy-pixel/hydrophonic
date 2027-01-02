@@ -60,6 +60,7 @@ export function Setup() {
 
 function Varieties() {
   const items = useLiveQuery(() => db.varieties.toArray(), [])
+  const helper = useIsHelper()
   const [editing, setEditing] = useState<Editing<Variety>>(null)
   return (
     <Section
@@ -79,6 +80,7 @@ function Varieties() {
                 <small>
                   {v.daysToTransplant} d to transplant · {v.daysToHarvest} d to harvest
                   {v.pricePerHead > 0 &&
+                    !helper &&
                     ` · ${money(v.pricePerHead)} a head · small ${money(smallPrice(v))} · ${money(kgPrice(v))} a kg`}
                 </small>
               </span>
@@ -91,6 +93,8 @@ function Varieties() {
 }
 
 function VarietyForm({ initial, onDone }: { initial?: Variety; onDone: () => void }) {
+  // Helpers don't see or change prices; a variety they add starts at the farm's usual price.
+  const helper = useIsHelper()
   const [name, setName] = useState(initial?.name ?? '')
   const [type, setType] = useState<VarietyType>(initial?.type ?? 'butterhead')
   const [toTransplant, setToTransplant] = useState(String(initial?.daysToTransplant ?? 14))
@@ -155,6 +159,10 @@ function VarietyForm({ initial, onDone }: { initial?: Variety; onDone: () => voi
       pricePerHead: parseNum(price) ?? 0,
       archived: initial?.archived ?? false,
     }
+    if (helper && !initial) {
+      const prices = (await db.varieties.toArray()).map((x) => x.pricePerHead).filter((p) => p > 0).sort((a, b) => a - b)
+      data.pricePerHead = prices[Math.floor(prices.length / 2)] ?? 0
+    }
     if (initial?.id) await db.varieties.update(initial.id, data)
     else await db.varieties.add(data)
     onDone()
@@ -193,46 +201,48 @@ function VarietyForm({ initial, onDone }: { initial?: Variety; onDone: () => voi
           <input inputMode="numeric" value={toHarvest} onChange={(e) => setToHarvest(e.target.value)} />
         </Field>
       </div>
-      <div className="price-box">
-        <div className="price-box-head">
-          <strong>Prices</strong>
-          <small>Used to start orders and quick sales; you can change any sale.</small>
-        </div>
-        <div className="grid2">
-          <Field label="Normal head (MVR)">
-            <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
-          </Field>
-          <Field label="Average head weight (g)" hint={`Weigh a few heads. Empty = about ${TYPICAL_HEAD_G[type]} g for this type.`}>
-            <input
-              inputMode="numeric"
-              value={weight}
-              placeholder={String(TYPICAL_HEAD_G[type])}
-              onChange={(e) => setWeight(e.target.value)}
+      {!helper && (
+        <div className="price-box">
+          <div className="price-box-head">
+            <strong>Prices</strong>
+            <small>Used to start orders and quick sales; you can change any sale.</small>
+          </div>
+          <div className="grid2">
+            <Field label="Normal head (MVR)">
+              <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+            </Field>
+            <Field label="Average head weight (g)" hint={`Weigh a few heads. Empty = about ${TYPICAL_HEAD_G[type]} g for this type.`}>
+              <input
+                inputMode="numeric"
+                value={weight}
+                placeholder={String(TYPICAL_HEAD_G[type])}
+                onChange={(e) => setWeight(e.target.value)}
+              />
+            </Field>
+            <PriceField
+              label="Small head (MVR)"
+              value={small}
+              onChange={setSmall}
+              suggested={sugSmall}
+              why={`A small head is about ${Math.round(SMALL_SHARE * 100)}% of a normal one (≈ ${Math.round(grams * SMALL_SHARE)} g).`}
             />
-          </Field>
-          <PriceField
-            label="Small head (MVR)"
-            value={small}
-            onChange={setSmall}
-            suggested={sugSmall}
-            why={`A small head is about ${Math.round(SMALL_SHARE * 100)}% of a normal one (≈ ${Math.round(grams * SMALL_SHARE)} g).`}
-          />
-          <PriceField
-            label="Per kg (MVR)"
-            value={perKg}
-            onChange={setPerKg}
-            suggested={sugKg}
-            why={`${Math.round((1000 / grams) * 10) / 10} heads of ${grams} g make 1 kg, so a kg earns the same as selling heads.`}
-          />
+            <PriceField
+              label="Per kg (MVR)"
+              value={perKg}
+              onChange={setPerKg}
+              suggested={sugKg}
+              why={`${Math.round((1000 / grams) * 10) / 10} heads of ${grams} g make 1 kg, so a kg earns the same as selling heads.`}
+            />
+          </div>
+          {cost !== undefined && (
+            <p className={`note${draft.pricePerHead > 0 && draft.pricePerHead < cost ? ' cost-warn' : ''}`}>
+              Your costs so far: about {money(cost)} per head ({money((cost * 1000) / grams)} per kg), from all expenses
+              ÷ all heads cut.
+              {draft.pricePerHead > 0 && draft.pricePerHead < cost && ' The normal price is below that.'}
+            </p>
+          )}
         </div>
-        {cost !== undefined && (
-          <p className={`note${draft.pricePerHead > 0 && draft.pricePerHead < cost ? ' cost-warn' : ''}`}>
-            Your costs so far: about {money(cost)} per head ({money((cost * 1000) / grams)} per kg), from all expenses
-            ÷ all heads cut.
-            {draft.pricePerHead > 0 && draft.pricePerHead < cost && ' The normal price is below that.'}
-          </p>
-        )}
-      </div>
+      )}
       <ErrorText>{error}</ErrorText>
       <FormButtons
         onCancel={onDone}

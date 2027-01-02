@@ -111,7 +111,8 @@ export function Orders() {
                             {o.items.map((i) => itemText(i, vName(i.varietyId))).join(', ')}
                           </small>
                           <small>
-                            {o.fulfilment === 'pickup' ? 'Pickup' : 'Delivery'} · {money(orderTotal(o))}
+                            {o.fulfilment === 'pickup' ? 'Pickup' : 'Delivery'}
+                            {!helper && ` · ${money(orderTotal(o))}`}
                             {o.fromStanding && ' · standing order'}
                           </small>
                         </span>
@@ -167,7 +168,8 @@ export function Orders() {
                   <Link className="row" to={`/orders/${o.id}`}>
                     <span>
                       <strong>
-                        {cName(o.customerId)} · {formatDate(o.deliveryDate)} · {money(orderTotal(o))}
+                        {cName(o.customerId)} · {formatDate(o.deliveryDate)}
+                        {!helper && ` · ${money(orderTotal(o))}`}
                       </strong>{' '}
                       <Badge tone={o.status === 'cancelled' ? 'muted' : 'ok'}>{STATUS_LABEL[o.status]}</Badge>{' '}
                       {ps && !helper && <Badge tone={PAY_TONE[ps]}>{PAY_LABEL[ps]}</Badge>}

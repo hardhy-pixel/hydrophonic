@@ -6,6 +6,7 @@ import { ItemsEditor } from '../ItemsEditor'
 import { fromDrafts, newDraft, toDrafts, type ItemDraft } from '../itemDrafts'
 import { addDays, parseNum, todayISO } from '../logic'
 import { isOpen, money, orderTotal } from '../orders'
+import { useIsHelper } from '../sync'
 import { Empty, ErrorText, Field } from '../ui'
 
 const NEW_CUSTOMER = '__new__'
@@ -69,6 +70,7 @@ function OrderForm({
   varieties: Variety[]
 }) {
   const navigate = useNavigate()
+  const helper = useIsHelper()
   const sorted = [...customers].sort((a, b) => a.name.localeCompare(b.name))
   const [customerId, setCustomerId] = useState<string>(
     initial?.customerId ?? presetCustomerId ?? sorted[0]?.id ?? NEW_CUSTOMER,
@@ -144,14 +146,16 @@ function OrderForm({
       </div>
       <ItemsEditor drafts={drafts} setDrafts={setDrafts} varieties={varieties} />
       <div className="grid2">
-        <Field label="Delivery fee (MVR)" hint="Optional">
-          <input inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} />
-        </Field>
+        {!helper && (
+          <Field label="Delivery fee (MVR)" hint="Optional">
+            <input inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} />
+          </Field>
+        )}
         <Field label="Notes" hint="Optional">
           <input value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
       </div>
-      {previewTotal !== undefined && (
+      {previewTotal !== undefined && !helper && (
         <p>
           Total: <strong>{money(previewTotal)}</strong>
         </p>

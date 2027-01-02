@@ -7,12 +7,15 @@ import { fromDrafts, newDraft, toDrafts, type ItemDraft } from '../itemDrafts'
 import { todayISO } from '../logic'
 import { CUSTOMER_TYPES } from '../labels'
 import { allAccounts, money, WEEKDAYS } from '../orders'
+import { useIsHelper } from '../sync'
 import { Badge, Empty, ErrorText, Field } from '../ui'
 
 export function Customers() {
   const customers = useLiveQuery(() => db.customers.toArray(), [])
   const varieties = useLiveQuery(() => db.varieties.toArray(), [])
   const accounts = useLiveQuery(allAccounts, [])
+  // Helpers get no payments, so what a customer owes can't be worked out on their phone.
+  const helper = useIsHelper()
   const [adding, setAdding] = useState(false)
   const navigate = useNavigate()
   if (!customers || !varieties || !accounts) return null
@@ -52,8 +55,8 @@ export function Customers() {
                 <span>
                   <strong>{c.name}</strong> <Badge>{CUSTOMER_TYPES.find((t) => t.value === c.type)?.label}</Badge>
                   {c.standing?.active && <small>Standing order every {WEEKDAYS[c.standing.weekday]}</small>}
-                  {owed > 0 && <small className="bad-text">Owes {money(owed)}</small>}
-                  {owed < 0 && <small className="ok-text">Credit {money(-owed)}</small>}
+                  {owed > 0 && !helper && <small className="bad-text">Owes {money(owed)}</small>}
+                  {owed < 0 && !helper && <small className="ok-text">Credit {money(-owed)}</small>}
                 </span>
               </Link>
             </li>
