@@ -1713,6 +1713,13 @@ a.button.whatsapp::before {
   stroke-width: 1;
 }
 
+.chart-tick {
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  opacity: 0.7;
+}
+
 .chart-axis {
   fill: var(--muted);
   font-size: 12px;

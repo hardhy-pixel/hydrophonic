@@ -73,6 +73,12 @@ export function TodayRound({
  * One measure over time: first checks and after-correction readings as two lines, the target
  * range shaded. Tap or hover a point to see its reading.
  */
+/** A round step (1, 2 or 5 times a power of ten) at least as big as raw. */
+function niceStep(raw: number): number {
+  const mag = 10 ** Math.floor(Math.log10(raw))
+  return ([1, 2, 5, 10].find((m) => m * mag >= raw - 1e-12) ?? 10) * mag
+}
+
 export function TrendChart({
   label,
   readings,
@@ -111,6 +117,16 @@ export function TrendChart({
     t1 = pts.at(-1)!.t
   const x = (t: number) => L + ((t - t0) / Math.max(t1 - t0, 1)) * (W - L - R)
   const y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B)
+  // Side scale: about five round numbers, skipping any that would crowd a limit line's label.
+  const step = niceStep((hi - lo) / 5)
+  const limits = [min, max].filter((v): v is number => v !== undefined)
+  const ticks: number[] = []
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) {
+    if (limits.every((m) => Math.abs(y(v) - y(m)) >= 14)) ticks.push(v)
+  }
+  const tickDigits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9))
+  // Limits keep their own decimals (pH 5.5) but line up with the scale (EC 1.0, not 1).
+  const num = (v: number) => v.toFixed(Math.max(tickDigits, (String(v).split('.')[1] ?? '').length))
   const out = (v: number) => (min !== undefined && v < min) || (max !== undefined && v > max)
   const day = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
   const sel = pts.find((p) => p.r.id === picked)
@@ -143,6 +159,14 @@ export function TrendChart({
         </span>
       </figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}: first checks and after-correction readings`}>
+        {ticks.map((v) => (
+          <g key={v}>
+            <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="chart-tick" />
+            <text x={L - 6} y={y(v) + 4} className="chart-axis" textAnchor="end">
+              {num(v)}
+            </text>
+          </g>
+        ))}
         {/* target range */}
         {min !== undefined && max !== undefined && (
           <>
@@ -150,10 +174,10 @@ export function TrendChart({
             <line x1={L} x2={W - R} y1={y(max)} y2={y(max)} className="chart-grid" />
             <line x1={L} x2={W - R} y1={y(min)} y2={y(min)} className="chart-grid" />
             <text x={L - 6} y={y(max) + 4} className="chart-axis" textAnchor="end">
-              {max}
+              {num(max)}
             </text>
             <text x={L - 6} y={y(min) + 4} className="chart-axis" textAnchor="end">
-              {min}
+              {num(min)}
             </text>
           </>
         )}
@@ -161,7 +185,7 @@ export function TrendChart({
           <>
             <line x1={L} x2={W - R} y1={y(max)} y2={y(max)} className="chart-grid" />
             <text x={L - 6} y={y(max) + 4} className="chart-axis" textAnchor="end">
-              {max}
+              {num(max)}
             </text>
           </>
         )}
