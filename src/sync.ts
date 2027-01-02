@@ -42,6 +42,10 @@ const PAGE = 500
 const LINK_KEY = 'farm'
 const CURSOR_KEY = 'cursor'
 const LAST_SYNC_KEY = 'lastSync'
+// Bumped when what the server sends changes, so devices download everything again once.
+// 2: through pull_records(), which leaves prices out for helpers.
+const PULL_FORMAT_KEY = 'pullFormat'
+const PULL_FORMAT = 2
 
 // ---------------- Status store (for the UI) ----------------
 
@@ -171,10 +175,9 @@ async function push(link: FarmLink): Promise<void> {
       const chunk = dirty.slice(i, i + PAGE)
       const payload = chunk.map((r) => {
         const { dirty: _d, updatedAt, ...data } = r
-        return { farm_id: link.farmId, tbl: name, id: r.id, data, updated_at: updatedAt ?? 0, deleted: false }
+        return { tbl: name, id: r.id, data, updated_at: updatedAt ?? 0, deleted: false }
       })
-      const { error } = await client.from('records').upsert(payload, { onConflict: 'farm_id,tbl,id' })
-      if (error) throw new Error(error.message)
+      await pushRows(link, payload)
       // Mark uploaded, unless the record changed again while uploading.
       await db.transaction('rw', table, async (tx) => {
         markFromSync(tx)
@@ -190,36 +193,41 @@ async function push(link: FarmLink): Promise<void> {
   const tombs = (await db.tombstones.toArray()).filter((t) => allowed.has(t.tbl))
   for (let i = 0; i < tombs.length; i += PAGE) {
     const chunk = tombs.slice(i, i + PAGE)
-    const photos = chunk.filter((t) => t.tbl === 'photos').map((t) => photoPath(link.farmId, t.id))
+    // Only owners may remove photo files (the server ignores a helper's removal anyway).
+    const photos =
+      link.role === 'helper' ? [] : chunk.filter((t) => t.tbl === 'photos').map((t) => photoPath(link.farmId, t.id))
     if (photos.length) {
       const { error } = await client.storage.from(PHOTO_BUCKET).remove(photos)
       if (error) throw new Error(`Photo removal: ${error.message}`)
     }
     const payload = chunk.map((t) => ({
-      farm_id: link.farmId,
       tbl: t.tbl,
       id: t.id,
       data: {},
       updated_at: t.deletedAt,
       deleted: true,
     }))
-    const { error } = await client.from('records').upsert(payload, { onConflict: 'farm_id,tbl,id' })
-    if (error) throw new Error(error.message)
+    await pushRows(link, payload)
     await db.tombstones.bulkDelete(chunk.map((t) => [t.tbl, t.id] as [string, string]))
   }
 }
 
+/** Saves changes in the cloud. The server checks each one (and puts prices back for helpers). */
+async function pushRows(link: FarmLink, rows: Omit<CloudRow, 'seq'>[]): Promise<void> {
+  const { error } = await supabase!.rpc('push_records', { p_farm: link.farmId, p_rows: rows })
+  if (error) throw new Error(error.message)
+}
+
 async function pull(link: FarmLink): Promise<void> {
   const client = supabase!
+  if ((await getMeta<number>(PULL_FORMAT_KEY)) !== PULL_FORMAT) {
+    await setMeta(CURSOR_KEY, 0)
+    await setMeta(PULL_FORMAT_KEY, PULL_FORMAT)
+  }
   let cursor = (await getMeta<number>(CURSOR_KEY)) ?? 0
   for (;;) {
-    const { data, error } = await client
-      .from('records')
-      .select('tbl,id,data,updated_at,deleted,seq')
-      .eq('farm_id', link.farmId)
-      .gt('seq', cursor)
-      .order('seq')
-      .limit(PAGE)
+    // What this person may see; for helpers, without prices.
+    const { data, error } = await client.rpc('pull_records', { p_farm: link.farmId, p_after: cursor, p_limit: PAGE })
     if (error) throw new Error(error.message)
     const rows = (data ?? []) as CloudRow[]
     if (rows.length === 0) return
@@ -318,7 +326,15 @@ async function refreshLink(link: FarmLink): Promise<FarmLink | undefined> {
   if (farm.role === link.role && farm.name === link.farmName) return link
   const next: FarmLink = { ...link, role: farm.role, farmName: farm.name }
   await setMeta(LINK_KEY, next)
-  if (link.role === 'helper' && next.role !== 'helper') await setMeta(CURSOR_KEY, 0)
+  // Either way round, download everything again: an owner gets the money records and prices,
+  // a new helper's copy loses them.
+  if ((link.role === 'helper') !== (next.role === 'helper')) await setMeta(CURSOR_KEY, 0)
+  if (next.role === 'helper' && link.role !== 'helper') {
+    await db.transaction('rw', OWNER_ONLY_TABLES.map((t) => db.table(t)), async (tx) => {
+      markFromSync(tx)
+      for (const t of OWNER_ONLY_TABLES) await db.table(t).clear()
+    })
+  }
   setState({ link: next })
   return next
 }
