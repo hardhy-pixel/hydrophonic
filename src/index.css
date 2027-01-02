@@ -3265,7 +3265,8 @@ button.small {
   margin: 4px 0;
 }
 
-@media (max-width: 560px) {
+/* Phone screens only: printing keeps the paper layout below, whatever the paper size. */
+@media screen and (max-width: 560px) {
   .invoice {
     padding: 22px 18px;
     font-size: 0.88rem;
@@ -3350,6 +3351,19 @@ button.small {
   .invoice-delivery-icon {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+}
+
+/* Smaller paper: the A4 layout (about 690 px across), shrunk to fit. A5 is about 450 px, A6 about 290. */
+@media print and (max-width: 560px) {
+  .invoice {
+    zoom: 0.66;
+  }
+}
+
+@media print and (max-width: 380px) {
+  .invoice {
+    zoom: 0.43;
   }
 }
 
